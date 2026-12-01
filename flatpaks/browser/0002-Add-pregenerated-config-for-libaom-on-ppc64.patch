@@ -1,0 +1,18 @@
+diff -up chromium-158.0.8127.36/third_party/libaom/source/config/linux/ppc64/config/av1_rtcd.h.me chromium-158.0.8127.36/third_party/libaom/source/config/linux/ppc64/config/av1_rtcd.h
+--- chromium-158.0.8127.36/third_party/libaom/source/config/linux/ppc64/config/av1_rtcd.h.me	2026-11-22 04:28:51.790140956 -0500
++++ chromium-158.0.8127.36/third_party/libaom/source/config/linux/ppc64/config/av1_rtcd.h	2026-11-22 04:29:47.348194521 -0500
+@@ -69,6 +69,14 @@ typedef struct CNN_MULTI_OUT CNN_MULTI_O
+ typedef void (*cfl_subsample_lbd_fn)(const uint8_t *input, int input_stride,
+                                      uint16_t *output_q3);
+ 
++void av1_calc_centroids_dim1_c(const int16_t *data, int16_t *centroids,
++                               const uint8_t *indices, int n, int k);
++#define av1_calc_centroids_dim1 av1_calc_centroids_dim1_c
++
++void av1_calc_centroids_dim2_c(const int16_t *data, int16_t *centroids,
++                               const uint8_t *indices, int n, int k);
++#define av1_calc_centroids_dim2 av1_calc_centroids_dim2_c
++
+ #if CONFIG_AV1_HIGHBITDEPTH
+ typedef void (*cfl_subsample_hbd_fn)(const uint16_t *input, int input_stride,
+                                      uint16_t *output_q3);

@@ -8,7 +8,7 @@ Subject: rename back to --json-fd
  1 file changed, 6 insertions(+), 3 deletions(-)
 
 diff --git a/crates/lib/src/cli.rs b/crates/lib/src/cli.rs
-index 0059f45f..8378ff49 100644
+index 8a46071c..2c9947be 100644
 --- a/crates/lib/src/cli.rs
 +++ b/crates/lib/src/cli.rs
 @@ -75,16 +75,19 @@ pub(crate) struct ProgressOptions {
@@ -652,7 +652,7 @@ index c012797a..425b63b0 100644
  
  impl ExportOpts<'_, '_> {
 diff --git a/crates/ostree-ext/tests/it/main.rs b/crates/ostree-ext/tests/it/main.rs
-index 8f973d3c..56419ab8 100644
+index d82c1586..b20ce9ea 100644
 --- a/crates/ostree-ext/tests/it/main.rs
 +++ b/crates/ostree-ext/tests/it/main.rs
 @@ -15,8 +15,8 @@ use ocidir::oci_spec::distribution::Reference;
@@ -666,7 +666,7 @@ index 8f973d3c..56419ab8 100644
  };
  use ostree_ext::container::{ManifestDiff, OSTREE_COMMIT_LABEL, store};
  use ostree_ext::prelude::{Cast, FileExt};
-@@ -535,6 +535,9 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
+@@ -569,6 +569,9 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
      opts.max_layers = std::num::NonZeroU32::new(PKGS_V0_LEN as u32);
      opts.package_contentmeta = contentmeta.as_ref();
      opts.container_config = Some(container_config);
@@ -676,7 +676,7 @@ index 8f973d3c..56419ab8 100644
      let digest = ostree_ext::container::encapsulate(
          fixture.srcrepo(),
          fixture.testref(),
-@@ -544,6 +547,7 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
+@@ -578,6 +581,7 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
      )
      .await
      .context("exporting")?;
@@ -684,7 +684,7 @@ index 8f973d3c..56419ab8 100644
      assert!(srcoci_path.exists());
  
      let inspect = skopeo_inspect(&srcoci_imgref.to_string())?;
-@@ -578,6 +582,13 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
+@@ -612,6 +616,13 @@ async fn impl_test_container_import_export(chunked: bool) -> Result<()> {
      let n_chunks = if chunked { LAYERS_V0_LEN } else { 1 };
      assert_eq!(cfg.rootfs().diff_ids().len(), n_chunks);
      assert_eq!(cfg.history().as_ref().unwrap().len(), n_chunks);
@@ -776,7 +776,7 @@ index 35b51824..2a427366 100644
  
          assert_eq!(structure_derived, v2_expected_structure);
 diff --git a/crates/ostree-ext/src/fixture.rs b/crates/ostree-ext/src/fixture.rs
-index 7b8e024f..16589c1f 100644
+index aa53ee12..78f86e94 100644
 --- a/crates/ostree-ext/src/fixture.rs
 +++ b/crates/ostree-ext/src/fixture.rs
 @@ -233,8 +233,8 @@ d tmp
@@ -801,7 +801,7 @@ Subject: Preserve image version in merge commits
  1 file changed, 7 insertions(+)
 
 diff --git a/crates/ostree-ext/src/container/store.rs b/crates/ostree-ext/src/container/store.rs
-index 9316d854..f7aaf8f6 100644
+index 4216af27..c32714ed 100644
 --- a/crates/ostree-ext/src/container/store.rs
 +++ b/crates/ostree-ext/src/container/store.rs
 @@ -70,6 +70,7 @@
@@ -812,7 +812,7 @@ index 9316d854..f7aaf8f6 100644
  //!
  //! This metadata enables:
  //! - Detecting when updates are available
-@@ -187,6 +188,8 @@ pub(crate) const META_MANIFEST_DIGEST: &str = "ostree.manifest-digest";
+@@ -188,6 +189,8 @@ pub(crate) const META_MANIFEST_DIGEST: &str = "ostree.manifest-digest";
  const META_MANIFEST: &str = "ostree.manifest";
  /// The key injected into the merge commit with the image configuration serialized as JSON.
  const META_CONFIG: &str = "ostree.container.image-config";
@@ -821,7 +821,7 @@ index 9316d854..f7aaf8f6 100644
  /// The type used to store content filtering information.
  pub type MetaFilteredData = HashMap<String, HashMap<String, u32>>;
  
-@@ -1594,6 +1597,7 @@ impl ImageImporter {
+@@ -1657,6 +1660,7 @@ impl ImageImporter {
              .ostree_commit_layer
              .as_ref()
              .map(|c| c.commit.clone().unwrap());
@@ -829,7 +829,7 @@ index 9316d854..f7aaf8f6 100644
  
          let root_is_transient = if let Some(base) = base_commit.as_ref() {
              let rootf = self.repo.read_commit(&base, gio::Cancellable::NONE)?.0;
-@@ -1703,6 +1707,9 @@ impl ImageImporter {
+@@ -1766,6 +1770,9 @@ impl ImageImporter {
              META_CONFIG,
              import.config.to_canon_json_string()?.to_variant(),
          );
@@ -850,10 +850,10 @@ Subject: Optimize pure OSTree image imports
  1 file changed, 38 insertions(+)
 
 diff --git a/crates/ostree-ext/src/container/store.rs b/crates/ostree-ext/src/container/store.rs
-index f7aaf8f6..55d0a53a 100644
+index c32714ed..750dd6e8 100644
 --- a/crates/ostree-ext/src/container/store.rs
 +++ b/crates/ostree-ext/src/container/store.rs
-@@ -1357,6 +1357,44 @@ impl ImageImporter {
+@@ -1414,6 +1414,44 @@ impl ImageImporter {
  
          let txn = repo.auto_transaction(cancellable)?;
  

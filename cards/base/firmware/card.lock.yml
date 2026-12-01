@@ -1,2 +1,4 @@
 firmware:
   upstream-sha: 9c42bf04aa9fab91d6404533b4cbd5ab2bce7310
+uboot-tools:
+  upstream-sha: 952168e35c5d9566cd5e295b0750a2b3cdc77324

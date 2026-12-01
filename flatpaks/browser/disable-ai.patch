@@ -3,7 +3,7 @@
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2916,7 +2916,6 @@ source_set("browser") {
+@@ -3027,7 +3027,6 @@
        "//chrome/browser/profile_resetter:impl",
        "//chrome/browser/record_replay",
        "//chrome/browser/record_replay:impl",
@@ -11,22 +11,14 @@
        "//chrome/browser/sharing_hub",
        "//chrome/browser/sharing_hub:impl",
        "//chrome/browser/smart_card",
-@@ -2965,7 +2964,6 @@ source_set("browser") {
-       "//chrome/browser/ui/waap:window_metrics_manager",
-       "//chrome/browser/ui/web_applications:impl",
+@@ -3207,7 +3206,6 @@
+       "//chrome/browser/ui/webui/access_code_cast",
+       "//chrome/browser/ui/webui/access_code_cast:impl",
        "//chrome/browser/ui/webui/app_service_internals",
 -      "//chrome/browser/ui/webui/autofill_ml_internals",
+       "//chrome/browser/ui/webui/bookmarks",
+       "//chrome/browser/ui/webui/browser_command",
        "//chrome/browser/ui/webui/color_pipeline_internals",
-       "//chrome/browser/ui/webui/commerce",
-       "//chrome/browser/ui/webui/commerce:impl",
-@@ -3976,7 +3974,6 @@ source_set("browser") {
-       "//chrome/browser/lens/region_search",
-       "//chrome/browser/reading_list",
-       "//chrome/browser/safe_browsing",
--      "//chrome/browser/screen_ai:screen_ai_service_router_factory",
-       "//chrome/browser/smart_card",
-       "//chrome/browser/support_tool",
-       "//chrome/browser/tab_group_sync:utils",
 --- a/chrome/browser/accessibility/BUILD.gn
 +++ b/chrome/browser/accessibility/BUILD.gn
 @@ -60,7 +60,6 @@ source_set("accessibility") {
@@ -101,20 +93,9 @@
    return nullptr;
  }
  
---- a/chrome/browser/browser_process.h
-+++ b/chrome/browser/browser_process.h
-@@ -331,8 +331,6 @@ class BrowserProcess {
-   virtual void set_usb_system_tray_icon_for_test(
-       std::unique_ptr<UsbSystemTrayIcon> icon) = 0;
- 
--  virtual speech::SpeechRecognitionSmallExpertModelInstaller*
--  speech_recognition_small_expert_model_installer() = 0;
- #endif
- 
-   // Obtain the browser instance of OSCryptAsync, which should be used for data
 --- a/chrome/browser/browser_process_impl.cc
 +++ b/chrome/browser/browser_process_impl.cc
-@@ -85,7 +85,6 @@
+@@ -86,7 +86,6 @@
  #include "chrome/browser/serial/serial_policy_allowed_ports.h"
  #include "chrome/browser/shell_integration.h"
  #include "chrome/browser/site_isolation/prefs_observer.h"
@@ -122,82 +103,33 @@
  #include "chrome/browser/ssl/secure_origin_prefs_observer.h"
  #include "chrome/browser/startup_data.h"
  #include "chrome/browser/status_icons/status_tray.h"
-@@ -264,12 +263,10 @@ void OnLocalStatePrefsLoaded();
- #if BUILDFLAG(IS_CHROMEOS)
- #include "chrome/browser/chromeos/extensions/telemetry/chromeos_telemetry_extensions_browser_api_provider.h"
- #include "chrome/browser/hid/hid_pinned_notification.h"
--#include "chrome/browser/screen_ai/screen_ai_downloader_chromeos.h"
- #include "chrome/browser/usb/usb_pinned_notification.h"
- #include "components/crash/core/app/crashpad.h"
- #elif !BUILDFLAG(IS_ANDROID)
- #include "chrome/browser/hid/hid_status_icon.h"
--#include "chrome/browser/screen_ai/screen_ai_downloader_non_chromeos.h"
- #include "chrome/browser/usb/usb_status_icon.h"
- #include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
- #endif
-@@ -1373,12 +1370,6 @@ GlobalFeatures* BrowserProcessImpl::GetF
-   return features_.get();
- }
- 
--#if !BUILDFLAG(IS_ANDROID)
--speech::SpeechRecognitionSmallExpertModelInstaller*
--BrowserProcessImpl::speech_recognition_small_expert_model_installer() {
+@@ -1408,7 +1407,7 @@
+ #if !BUILDFLAG(IS_ANDROID)
+ speech::SpeechRecognitionSmallExpertModelInstaller*
+ BrowserProcessImpl::speech_recognition_small_expert_model_installer() {
 -  return speech_recognition_small_expert_model_installer_.get();
--}
--#endif
++  return nullptr;
+ }
+ #endif
  
- DownloadRequestLimiter* BrowserProcessImpl::download_request_limiter() {
-   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-@@ -1723,11 +1714,6 @@ void BrowserProcessImpl::PreMainMessageL
+@@ -1771,11 +1770,6 @@
    soda_installer_impl_ = std::make_unique<speech::SodaInstallerImplChromeOS>();
  #endif  // BUILDFLAG(IS_CHROMEOS)
  
 -#if !BUILDFLAG(IS_ANDROID)
--  screen_ai_download_ = screen_ai::ScreenAIInstallState::Create();
 -  speech_recognition_small_expert_model_installer_ =
 -      std::make_unique<speech::SpeechRecognitionSmallExpertModelInstaller>();
 -#endif
- 
+-
    base::FilePath user_data_dir;
    bool result = base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir);
+   CHECK(result, base::NotFatalUntil::M162);
 --- a/chrome/browser/browser_process_impl.h
 +++ b/chrome/browser/browser_process_impl.h
-@@ -58,9 +58,6 @@ class SiteIsolationPrefsObserver;
- class SystemNotificationHelper;
- class StartupData;
- 
--namespace speech {
--class SpeechRecognitionSmallExpertModelInstaller;
--}  // namespace speech
- 
- namespace breadcrumbs {
- class ApplicationBreadcrumbsLogger;
-@@ -101,9 +98,6 @@ namespace speech {
- class SodaInstaller;
- }  // namespace speech
- 
--namespace screen_ai {
--class ScreenAIInstallState;
--}  // namespace screen_ai
- 
- namespace supervised_user {
- class DeviceParentalControls;
-@@ -241,8 +235,6 @@ class BrowserProcessImpl : public Browse
-   UsbSystemTrayIcon* usb_system_tray_icon() override;
-   void set_usb_system_tray_icon_for_test(
-       std::unique_ptr<UsbSystemTrayIcon> icon) override;
--  speech::SpeechRecognitionSmallExpertModelInstaller*
--  speech_recognition_small_expert_model_installer() override;
- #endif
- 
-   os_crypt_async::OSCryptAsync* os_crypt_async() override;
-@@ -461,12 +453,6 @@ class BrowserProcessImpl : public Browse
+@@ -465,9 +465,6 @@
+   // SodaInstallerImpl depends on ComponentUpdateService, so define it here
    // to ensure that SodaInstallerImpl gets destructed first.
    std::unique_ptr<speech::SodaInstaller> soda_installer_impl_;
- 
--  // Used to download Screen AI on demand and keep track of the library
--  // availability.
--  std::unique_ptr<screen_ai::ScreenAIInstallState> screen_ai_download_;
 -
 -  std::unique_ptr<speech::SpeechRecognitionSmallExpertModelInstaller>
 -      speech_recognition_small_expert_model_installer_;
@@ -206,16 +138,19 @@
    std::unique_ptr<BrowserProcessPlatformPart> platform_part_;
 --- a/chrome/browser/chrome_browser_interface_binders.cc
 +++ b/chrome/browser/chrome_browser_interface_binders.cc
-@@ -91,8 +91,6 @@
+@@ -91,11 +91,7 @@
  
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
      BUILDFLAG(IS_CHROMEOS)
 -#include "chrome/browser/screen_ai/screen_ai_service_router.h"
 -#include "chrome/browser/screen_ai/screen_ai_service_router_factory.h"
+-#include "chrome/browser/text_detection/text_detection_impl.h"
  #include "chrome/browser/web_applications/sub_apps/sub_apps_service_impl.h"
+-#include "services/shape_detection/public/mojom/textdetection.mojom.h"
  #endif
  
-@@ -387,27 +385,6 @@ void BindMediaFoundationPreferences(
+ #if BUILDFLAG(IS_ANDROID)
+@@ -400,34 +396,6 @@
  }
  #endif  // BUILDFLAG(IS_WIN)
  
@@ -239,18 +174,28 @@
 -      frame_host->GetProcess()->GetBrowserContext())
 -      ->BindMainContentExtractor(std::move(receiver));
 -}
+-
+-void BindTextDetection(
+-    content::RenderFrameHost* frame_host,
+-    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+-  text_detection::TextDetectionImpl::Create(frame_host, std::move(receiver));
+-}
 -#endif
- 
+-
  void BindModelBroker(
      content::RenderFrameHost* frame_host,
-@@ -579,10 +556,6 @@ void PopulateChromeFrameBinders(
+     mojo::PendingReceiver<optimization_guide::mojom::ModelBroker> receiver) {
+@@ -597,13 +565,6 @@
+     map->Add<blink::mojom::SubAppsService>(
          &web_app::SubAppsServiceImpl::CreateIfAllowed);
    }
- 
+-
 -  map->Add<screen_ai::mojom::ScreenAIAnnotator>(&BindScreenAIAnnotator);
 -
 -  map->Add<screen_ai::mojom::Screen2xMainContentExtractor>(
 -      &BindScreen2xMainContentExtractor);
+-
+-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
  #endif
  
  #if BUILDFLAG(IS_WIN)
@@ -962,7 +907,7 @@
  namespace sync_sessions {
  class SyncSessionsRouterTabHelper;
  }  // namespace sync_sessions
-@@ -870,10 +864,6 @@ class TabFeatures {
+@@ -863,10 +857,6 @@ class TabFeatures {
    std::unique_ptr<contextual_tasks::SearchJourneyTabFeature>
        search_journey_tab_feature_;
  
@@ -987,7 +932,7 @@
    }  // IsInNormalWindow() end.
  
    if (base::FeatureList::IsEnabled(features::kGlicActor)) {
-@@ -1056,10 +1051,6 @@ void TabFeatures::Init(TabInterface& tab
+@@ -1044,10 +1039,6 @@ void TabFeatures::Init(TabInterface& tab
    }
  #endif
  
@@ -1063,15 +1008,15 @@
    map.AddWebUIConfig(std::make_unique<ColorPipelineInternalsUIConfig>());
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn
-@@ -66,7 +66,6 @@ source_set("settings") {
+@@ -66,7 +66,6 @@
      "//chrome/browser/profile_resetter",
      "//chrome/browser/profile_resetter:profile_reset_report_proto",
      "//chrome/browser/profiles:profile",
 -    "//chrome/browser/screen_ai:screen_ai_install_state",
+     "//chrome/browser/speech",
      "//chrome/browser/themes",
      "//chrome/browser/ui/safety_hub",
-     "//chrome/browser/ui/search_engines",
-@@ -704,7 +703,6 @@ if (!is_android) {
+@@ -711,7 +710,6 @@
        ]
        deps += [
          "//chrome/browser/profiles",
@@ -1302,7 +1247,7 @@
    guest_view::SlimWebViewBindings::MaybeInstall(*render_frame());
 --- a/chrome/test/BUILD.gn
 +++ b/chrome/test/BUILD.gn
-@@ -1463,7 +1463,6 @@ if (!is_android) {
+@@ -1343,7 +1343,6 @@
        "//chrome/browser/renderer_context_menu:browser_tests",
        "//chrome/browser/renderer_host:browser_tests",
        "//chrome/browser/safe_browsing:browser_tests",
@@ -1310,7 +1255,15 @@
        "//chrome/browser/search:browser_tests",
        "//chrome/browser/search_engines:browser_tests",
        "//chrome/browser/send_tab_to_self:browser_tests",
-@@ -3390,7 +3389,6 @@ test("unit_tests") {
+@@ -1365,7 +1364,6 @@
+       "//chrome/browser/sync:browser_tests",
+       "//chrome/browser/sync_tab_context:browser_tests",
+       "//chrome/browser/tab_contents:browser_tests",
+-      "//chrome/browser/text_detection:browser_tests",
+       "//chrome/browser/themes:browser_tests",
+       "//chrome/browser/tracing:browser_tests",
+       "//chrome/browser/translate:browser_tests",
+@@ -3234,7 +3232,6 @@
      # TODO(crbug.com/417513088): Maybe merge with the non-android `deps`
      # declaration above?
      deps += [
@@ -1318,7 +1271,7 @@
        "//chrome:packed_resources",
        "//chrome/browser/apps/app_service:unit_tests",
        "//chrome/browser/apps/app_service/app_icon:unit_tests",
-@@ -3405,7 +3403,6 @@ test("unit_tests") {
+@@ -3249,12 +3246,10 @@
        "//chrome/browser/omnibox:unit_tests",
        "//chrome/browser/profile_resetter:unit_tests",
        "//chrome/browser/resources/new_tab_page_instant:resources_grit",
@@ -1326,6 +1279,11 @@
        "//chrome/browser/search_engine_choice:unit_tests",
        "//chrome/browser/sensor:unit_tests",
        "//chrome/browser/support_tool:unit_tests",
+       "//chrome/browser/task_manager:unit_tests",
+-      "//chrome/browser/text_detection:unit_tests",
+       "//chrome/browser/themes:unit_tests",
+       "//chrome/browser/ui/actions:unit_tests",
+       "//chrome/browser/ui/color:unit_tests",
 --- a/chrome/utility/BUILD.gn
 +++ b/chrome/utility/BUILD.gn
 @@ -150,7 +150,6 @@ static_library("utility") {
