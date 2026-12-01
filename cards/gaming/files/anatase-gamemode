@@ -111,7 +111,8 @@ gamescope_args=(
     -e
     -R "$socket"
     -T "$stats"
-    -O '*',eDP-1
+    # Rank unlisted outputs ahead of common internal panels.
+    -O "${GAMESCOPE_PREFER_OUTPUT-*,eDP-1,LVDS-1,DSI-1}"
 )
 
 # Steam activates SteamOS Manager while its web UI is starting, then waits for
