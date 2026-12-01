@@ -668,6 +668,39 @@
  
    // The announcement notification  service might not be available for some
    // irregular profiles, like the System Profile.
+--- a/chrome/browser/resources/pdf/pdf_viewer.css
++++ b/chrome/browser/resources/pdf/pdf_viewer.css
+@@ -8,3 +8,2 @@
+  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
+- * #import=chrome://resources/cr_elements/cr_spinner_style_lit.css.js
+  * #import=./elements/shared_vars.css.js
+@@ -12,3 +11,3 @@
+  * #import=./elements/scrollbar.css.js
+- * #include=pdf-viewer-shared-style cr-hidden-style-lit cr-spinner-style-lit scrollbar
++ * #include=pdf-viewer-shared-style cr-hidden-style-lit scrollbar
+  * #css_wrapper_metadata_end */
+@@ -156,21 +155,2 @@
+
+-.spinner {
+-  mask-image: url(chrome://resources/images/throbber_small.svg);
+-  margin-inline-end: 8px;
+-  --cr-spinner-size: 16px;
+-}
+-
+-/* Dark mode styles copied from
+-   ui/webui/resources/cr_elements/shared_vars_css.html. Unfortunately there
+-   seems to be no great way to share styles with the
+-   "prefers-color-scheme: dark" @media query selector.
+-   TODO(crbug.com/40779507): Remove these overrides when the PDF viewer
+-   supports light and dark modes. */
+-#searchifyProgress {
+-  /* color-inverse-surface */
+-  --cr-toast-background: rgb(227, 227, 227);
+-  /* color-surface */
+-  --cr-toast-text-color: rgb(31, 31, 31);
+-}
+-
+ <if expr="enable_pdf_ink2">
 --- a/chrome/browser/resources/pdf/pdf_viewer.html
 +++ b/chrome/browser/resources/pdf/pdf_viewer.html
 @@ -103,10 +103,6 @@ import {AnnotationMode} from './constant
@@ -681,6 +714,31 @@
  </div>
  
  ${this.showErrorDialog ? html`<viewer-error-dialog id="error-dialog">
+--- a/chrome/browser/resources/pdf/pdf_viewer.ts
++++ b/chrome/browser/resources/pdf/pdf_viewer.ts
+@@ -8,3 +8,2 @@
+ // </if>
+-import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+ import './elements/viewer_error_dialog.js';
+@@ -29,3 +28,2 @@
+ import {PdfHelpBubbleProxyImpl} from 'chrome://resources/cr_components/help_bubble/pdf_help_bubble_proxy.js';
+-import type {CrToastElement} from 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
+ import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
+@@ -244,3 +242,2 @@
+     toolbar: ViewerToolbarElement,
+-    searchifyProgress: CrToastElement,
+   };
+@@ -1222,9 +1219,3 @@
+       case 'showSearchifyInProgress':
+-        if ((data as unknown as {
+-              show: boolean,
+-            }).show) {
+-          this.$.searchifyProgress.show();
+-        } else {
+-          this.$.searchifyProgress.hide();
+-        }
++        // The Searchify progress toast is disabled.
+         return;
 --- a/chrome/browser/skills/BUILD.gn
 +++ b/chrome/browser/skills/BUILD.gn
 @@ -62,13 +62,9 @@ source_set("public") {
