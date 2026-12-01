@@ -71,7 +71,8 @@
 %global nodejs_arch arm64
 %endif
 
-%global system_gn 1
+# Use Chromium's pinned GN until its build files support newer GN checks.
+%global system_gn 0
 
 # enable gtk4 for fedora and el>9
 %global gtk_version 4
@@ -1437,7 +1438,10 @@ fi
 %if %{system_gn}
 mkdir -p %{chromebuilddir} && cp -a $(which gn) %{chromebuilddir}/
 %else
-tools/gn/bootstrap/bootstrap.py --gn-gen-args="$CHROMIUM_CORE_GN_DEFINES $CHROMIUM_BROWSER_GN_DEFINES"
+# GN's bootstrap links libstdc++ statically. Chromium still uses its own flags.
+CXXFLAGS="${CXXFLAGS//-stdlib=libc++/}" LDFLAGS="${LDFLAGS//-stdlib=libc++/}" \
+  %{chromium_pybin} tools/gn/bootstrap/bootstrap.py --skip-generate-buildfiles \
+    --build-path %{chromebuilddir} --jobs %{numjobs}
 %endif
 
 %{chromebuilddir}/gn --script-executable=%{chromium_pybin} gen --args="$CHROMIUM_CORE_GN_DEFINES $CHROMIUM_BROWSER_GN_DEFINES" %{chromebuilddir}
