@@ -236,6 +236,10 @@ postprocess: |
         /usr/lib/tmpfiles.d \
         /usr/libexec
 
+    # Disable the donation message module
+    kwriteconfig6 --file /etc/xdg/kded5rc \
+        --group Module-donationmessage --key autoload --type bool false
+
     # Enable weekly auto updates in Discover. In the future, Flatpaks will be
     # updated daily. See: https://bugs.kde.org/show_bug.cgi?id=454422
     cat > /etc/xdg/PlasmaDiscoverUpdates <<'EOF'
