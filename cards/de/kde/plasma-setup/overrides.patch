@@ -137,7 +137,7 @@ index 03fb0a9..3c8d91b 100644
  #: src/qml/LandingComponent.qml:150
  #, kde-format
 diff --git a/po/ca/org.kde.plasmasetup.po b/po/ca/org.kde.plasmasetup.po
-index 9313175..9f30c23 100644
+index b4bd51d..8fc5881 100644
 --- a/po/ca/org.kde.plasmasetup.po
 +++ b/po/ca/org.kde.plasmasetup.po
 @@ -352,8 +352,8 @@ msgstr "Us donem la benvinguda al<br/><b>Plasma Mobile</b>"
@@ -377,7 +377,7 @@ index 40b2659..dc98e25 100644
  #: src/qml/LandingComponent.qml:150
  #, kde-format
 diff --git a/po/ko/org.kde.plasmasetup.po b/po/ko/org.kde.plasmasetup.po
-index 08d5b4a..b4d5790 100644
+index 3d1abe9..dc5f134 100644
 --- a/po/ko/org.kde.plasmasetup.po
 +++ b/po/ko/org.kde.plasmasetup.po
 @@ -350,8 +350,8 @@ msgstr "<b>Plasma 모바일</b>에<br/>오신 것을 환영합니다"
@@ -467,7 +467,7 @@ index f86a0c8..be03e9f 100644
  #: src/qml/LandingComponent.qml:150
  #, kde-format
 diff --git a/po/pl/org.kde.plasmasetup.po b/po/pl/org.kde.plasmasetup.po
-index 410270b..fc87871 100644
+index 3c51a04..0d9d2f0 100644
 --- a/po/pl/org.kde.plasmasetup.po
 +++ b/po/pl/org.kde.plasmasetup.po
 @@ -352,8 +352,8 @@ msgstr "Witaj w<br/><b>Przenośnej Plazmie</b>"
@@ -482,7 +482,7 @@ index 410270b..fc87871 100644
  #: src/qml/LandingComponent.qml:150
  #, kde-format
 diff --git a/po/pt_BR/org.kde.plasmasetup.po b/po/pt_BR/org.kde.plasmasetup.po
-index 156d33c..b998027 100644
+index fe17ffe..3fb90a6 100644
 --- a/po/pt_BR/org.kde.plasmasetup.po
 +++ b/po/pt_BR/org.kde.plasmasetup.po
 @@ -349,8 +349,8 @@ msgstr "Bem-vindo ao<br/><b>Plasma Mobile</b>"
@@ -602,7 +602,7 @@ index 145be95..1d4a4d6 100644
  #: src/qml/LandingComponent.qml:150
  #, kde-format
 diff --git a/po/zh_CN/org.kde.plasmasetup.po b/po/zh_CN/org.kde.plasmasetup.po
-index cea7057..dc5dab3 100644
+index f15caba..8d21a45 100644
 --- a/po/zh_CN/org.kde.plasmasetup.po
 +++ b/po/zh_CN/org.kde.plasmasetup.po
 @@ -341,8 +341,8 @@ msgstr "欢迎使用<br/><b>Plasma Mobile</b>"

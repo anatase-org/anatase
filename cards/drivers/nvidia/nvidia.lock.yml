@@ -1,12 +1,12 @@
 nvidia-driver:
-  upstream-sha: 29e73e27502cccbc185c73f3c7d253d3aa66cf6f
+  upstream-sha: 5f48b56039bd2d815bb6666bec161657e7eef791
 nvidia-driver-selinux:
   upstream-sha: 2593353153a6a2f256d5aa1559b36dd365c006ee
 nvidia-kmod-common:
-  upstream-sha: 850fffa5e584a6b63d0708b74caaaef5175be0dc
+  upstream-sha: fb182cbba6979704bd42a321c662c462ab4cc39d
 nvidia-modprobe:
-  upstream-sha: 17c86c79f13e6cb9ca2da94bada1bf881afe8477
+  upstream-sha: b219086ff527b5524d063cf0562066c4568a4d12
 nvidia-persistenced:
-  upstream-sha: 31840481dd07bff7f2cc843bdf486a10daa70291
+  upstream-sha: 49a2c12c52bb386a221bce1061c0a181fb766cc6
 nvidia-settings:
-  upstream-sha: d1589ae806a7189b83417f82278df31db6e620d9
+  upstream-sha: 81cf58b9606915a26d26d5d07899285d72151ff3

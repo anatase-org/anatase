@@ -1,5 +1,5 @@
 Name:           nvidia-persistenced
-Version:        620.73.04
+Version:        620.85.02
 Release:        1%{?dist}
 Summary:        A daemon to maintain persistent software state in the NVIDIA driver
 Epoch:          3
@@ -78,6 +78,9 @@ install -p -D -m 0644 %{SOURCE2} %{buildroot}%{_sysusersdir}/%{name}.conf
 %{_sysusersdir}/%{name}.conf
 
 %changelog
+* Wed Dec 02 2026 Simone Caronni <negativo17@gmail.com> - 3:620.85.02-1
+- Update to 620.85.02.
+
 * Fri Nov 20 2026 Simone Caronni <negativo17@gmail.com> - 3:620.73.04-1
 - Update to 620.73.04.
 
