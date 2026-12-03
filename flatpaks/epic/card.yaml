@@ -10,6 +10,7 @@ flatpak:
     --socket=wayland
     --socket=pulseaudio
     --share=ipc
+    --allow=multiarch
     --talk-name=org.freedesktop.secrets
     --talk-name=org.kde.StatusNotifierWatcher
     --filesystem=xdg-run/tray-icon:create
