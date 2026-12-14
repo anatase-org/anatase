@@ -132,10 +132,10 @@ index 90931c2e..b6f2ca1d 100644
                            "--tmpfs", "/tmp/.X11-unix",
                            NULL);
 diff --git a/portal/flatpak-portal.c b/portal/flatpak-portal.c
-index 3bd68e28..fba77092 100644
+index 95a94a70..785cc8a4 100644
 --- a/portal/flatpak-portal.c
 +++ b/portal/flatpak-portal.c
-@@ -968,13 +968,16 @@ handle_spawn (PortalFlatpak         *object,
+@@ -974,13 +974,16 @@ handle_spawn (PortalFlatpak         *object,
          {
            if (sockets != NULL && g_strv_contains ((const char * const *) sockets, "wayland"))
              g_ptr_array_add (flatpak_argv, g_strdup ("--socket=wayland"));
@@ -195,7 +195,7 @@ index 5574acbe..5f291d0e 100644
      {
        g_ptr_array_add (allowed_extensions, g_strdup (".xml"));
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
-index 45970a68..d686fa65 100644
+index 6ccd75cf..830f3c90 100644
 --- a/common/flatpak-dir.c
 +++ b/common/flatpak-dir.c
 @@ -9280,6 +9280,7 @@ flatpak_export_dir (GFile        *source,
@@ -297,7 +297,7 @@ index 5f291d0e..bd4e5610 100644
      {
        g_ptr_array_add (allowed_extensions, g_strdup (".xml"));
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
-index d686fa65..25321ef6 100644
+index 830f3c90..4da9432f 100644
 --- a/common/flatpak-dir.c
 +++ b/common/flatpak-dir.c
 @@ -9281,6 +9281,7 @@ flatpak_export_dir (GFile        *source,
@@ -1162,10 +1162,10 @@ index 823cf01d..0fdbdf89 100644
                      <term><option>sandbox</option> (boolean)</term>
                      <listitem><para>
 diff --git a/portal/flatpak-portal.c b/portal/flatpak-portal.c
-index fba77092..eba55d44 100644
+index 785cc8a4..99ed7e37 100644
 --- a/portal/flatpak-portal.c
 +++ b/portal/flatpak-portal.c
-@@ -611,6 +611,60 @@ validate_opath_fd (int        fd,
+@@ -614,6 +614,60 @@ validate_opath_fd (int        fd,
    return TRUE;
  }
  
@@ -1226,7 +1226,7 @@ index fba77092..eba55d44 100644
  static int
  fd_map_remap_fd (GArray *fd_map,
                   int    *max_fd_in_out,
-@@ -1227,6 +1281,36 @@ handle_spawn (PortalFlatpak         *object,
+@@ -1233,6 +1287,36 @@ handle_spawn (PortalFlatpak         *object,
    expose_fds = g_array_new (FALSE, FALSE, sizeof (int));
    expose_fds_ro = g_array_new (FALSE, FALSE, sizeof (int));
  
@@ -1264,11 +1264,11 @@ index fba77092..eba55d44 100644
      {
        glnx_autofd int instance_fd = -1;
 diff --git a/tests/meson.build b/tests/meson.build
-index 41014150..949ad83e 100644
+index 3c3f2619..98130685 100644
 --- a/tests/meson.build
 +++ b/tests/meson.build
-@@ -410,6 +410,7 @@ tests = {
-   'extra-data': {'wrap': ['user', 'system']},
+@@ -425,6 +425,7 @@ tests = {
+   'extra-data-defang': {'wrap': ['user', 'system']},
    'preinstall': {},
    'run-custom': {'wrap': ['user', 'system']},
 +  'bind-inheritance': {'wrap': ['user']},
@@ -1425,7 +1425,7 @@ index c7a47a8c..5e2adf99 100644
                                                                               const char                    *ref);
  FlatpakDecomposed *   flatpak_dir_find_remote_ref                           (FlatpakDir                    *self,
 diff --git a/common/flatpak-dir.c b/common/flatpak-dir.c
-index 25321ef6..b12dc144 100644
+index 4da9432f..61795fe7 100644
 --- a/common/flatpak-dir.c
 +++ b/common/flatpak-dir.c
 @@ -3905,6 +3905,28 @@ flatpak_dir_get_deploy_dir (FlatpakDir *self,
@@ -1457,7 +1457,7 @@ index 25321ef6..b12dc144 100644
  char *
  flatpak_dir_get_deploy_subdir (FlatpakDir          *self,
                                 const char          *checksum,
-@@ -10572,6 +10594,13 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
+@@ -10574,6 +10596,13 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
      goto out;
  
    old_deploy_dir = flatpak_dir_get_if_deployed (self, ref, NULL, cancellable);
@@ -1471,7 +1471,7 @@ index 25321ef6..b12dc144 100644
    if (old_deploy_dir != NULL)
      {
        old_active = flatpak_dir_read_active (self, ref, cancellable);
-@@ -10705,6 +10734,10 @@ flatpak_dir_deploy_update (FlatpakDir        *self,
+@@ -10707,6 +10736,10 @@ flatpak_dir_deploy_update (FlatpakDir        *self,
                           cancellable, error))
      return FALSE;
  
@@ -1482,7 +1482,7 @@ index 25321ef6..b12dc144 100644
    old_deploy_data = flatpak_dir_get_deploy_data (self, ref,
                                                   FLATPAK_DEPLOY_VERSION_ANY,
                                                   cancellable, error);
-@@ -11881,6 +11914,9 @@ flatpak_dir_needs_update_for_commit_and_subpaths (FlatpakDir        *self,
+@@ -11883,6 +11916,9 @@ flatpak_dir_needs_update_for_commit_and_subpaths (FlatpakDir        *self,
  
    g_assert (target_commit != NULL);
  
@@ -1492,7 +1492,7 @@ index 25321ef6..b12dc144 100644
    /* Never update from disabled remotes */
    if (!ostree_repo_remote_get_url (self->repo, remote, &url, NULL))
      return FALSE;
-@@ -12294,6 +12330,10 @@ flatpak_dir_uninstall (FlatpakDir                 *self,
+@@ -12296,6 +12332,10 @@ flatpak_dir_uninstall (FlatpakDir                 *self,
                           cancellable, error))
      return FALSE;
  
@@ -1503,7 +1503,7 @@ index 25321ef6..b12dc144 100644
    deploy_data = flatpak_dir_get_deploy_data (self, ref, FLATPAK_DEPLOY_VERSION_ANY,
                                               cancellable, error);
    if (deploy_data == NULL)
-@@ -12646,6 +12686,11 @@ flatpak_dir_undeploy (FlatpakDir        *self,
+@@ -12648,6 +12688,11 @@ flatpak_dir_undeploy (FlatpakDir        *self,
    deploy_base = flatpak_dir_get_deploy_dir (self, ref);
  
    checkoutdir = g_file_get_child (deploy_base, active_id);
@@ -1515,7 +1515,7 @@ index 25321ef6..b12dc144 100644
    if (!g_file_query_exists (checkoutdir, cancellable))
      {
        g_set_error (error, FLATPAK_ERROR, FLATPAK_ERROR_NOT_INSTALLED,
-@@ -12706,7 +12751,8 @@ flatpak_dir_undeploy (FlatpakDir        *self,
+@@ -12708,7 +12753,8 @@ flatpak_dir_undeploy (FlatpakDir        *self,
                                 cancellable, &local_error))
          break;
  
@@ -1665,10 +1665,10 @@ index 98ed559f..d6159dff 100644
        ref = flatpak_decomposed_new_from_ref (ref_label, error);
        if (ref == NULL)
 diff --git a/tests/meson.build b/tests/meson.build
-index 949ad83e..ca2312e2 100644
+index 98130685..a9d813f2 100644
 --- a/tests/meson.build
 +++ b/tests/meson.build
-@@ -384,6 +384,7 @@ tests = {
+@@ -398,6 +398,7 @@ tests = {
      'system,oldsummary',
    ]},
    'history': {},
@@ -1676,7 +1676,7 @@ index 949ad83e..ca2312e2 100644
    'sideload': {'wrap': ['user', 'system']},
    'default-remotes': {},
    'metadata-validation': {},
-@@ -440,6 +441,7 @@ foreach testcase : wrapped_tests
+@@ -455,6 +456,7 @@ foreach testcase : wrapped_tests
      'test-oci-registry.sh' : 60,
      'test-repo.sh' : 300,
      'test-run.sh' : 90,

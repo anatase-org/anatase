@@ -1,6 +1,6 @@
 bootc:
-  patch-sha: ddac66f78d36769b568cd46fd3fc90c0489508a9
-  upstream-sha: 3f7adbaefde8dc619c7d0e456a8370918241aa6e
+  patch-sha: b3bf6d2d29a7cd3bd1f9617b469350cc18015630
+  upstream-sha: 1bb79ff38e645065f04dfe672067e6ab716296fa
 flatpak:
-  patch-sha: a02d0ba48abe9aacc377de15699e5d8c024b5669
-  upstream-sha: 6d201a3ba875ef59cc3aec68ab3c2b269423cd79
+  patch-sha: 7a986ba376d9e2fd8857b0afcdf5d171ef733b1f
+  upstream-sha: 25cc40c6b7a4764650e5dbcdc9fb6c578c7b2fee

@@ -74,14 +74,12 @@
 %global vendor_nvk_crates 1
 %endif
 
-# We've gotten a report that enabling LTO for mesa breaks some games. See
-# https://bugzilla.redhat.com/show_bug.cgi?id=1862771 for details.
-# Disable LTO for now
+# LTO is not supported: https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/39671
 %global _lto_cflags %nil
 
 Name:           mesa
 Summary:        Mesa graphics libraries
-Version:        26.3.1
+Version:        26.3.2
 Release:        %autorelease
 License:        MIT AND BSD-3-Clause AND SGI-B-2.0
 URL:            https://mesa3d.org
@@ -89,7 +87,7 @@ URL:            https://mesa3d.org
 # The "Version" field for release candidates has the format: A.B.C~rcX
 # However, the tarball has the format: A.B.C-rcX.
 # The "ver" variable contains the version in the second format.
-%global ver %{gsub %version ~ -}
+%global ver %(echo %{version} | tr '~' '-')
 
 Source0:        https://archive.mesa3d.org/mesa-%{ver}.tar.xz
 # src/gallium/auxiliary/postprocess/pp_mlaa* have an ... interestingly worded license.
@@ -122,7 +120,11 @@ Source15:       https://crates.io/api/v1/crates/rustc-hash/%{rustc_hash_ver}/dow
 Source20:       https://gitlab.freedesktop.org/virgl/venus-protocol/-/archive/v%{venus_protocol_ver}/venus-protocol-v%{venus_protocol_ver}.tar.gz
 %endif
 
-BuildRequires:  meson >= 1.4.0
+# meson: check TLSDESC support with a shared library
+# https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45593
+Patch0:         0001-meson-check-TLSDESC-support-with-a-shared-library.patch
+
+BuildRequires:  meson >= 1.5.0
 BuildRequires:  gcc
 BuildRequires:  gcc-c++
 BuildRequires:  gettext
@@ -141,7 +143,7 @@ BuildRequires:  pkgconfig(expat)
 BuildRequires:  pkgconfig(zlib) >= 1.2.3
 BuildRequires:  pkgconfig(libzstd)
 BuildRequires:  pkgconfig(wayland-scanner)
-BuildRequires:  pkgconfig(wayland-protocols) >= 1.41
+BuildRequires:  pkgconfig(wayland-protocols) >= 1.49
 BuildRequires:  pkgconfig(wayland-client) >= 1.11
 BuildRequires:  pkgconfig(wayland-server) >= 1.11
 BuildRequires:  pkgconfig(wayland-egl-backend) >= 3
@@ -474,6 +476,7 @@ rewrite_wrap_file rustc-hash
   -Dshared-llvm=enabled \
   -Dvalgrind=%{?with_valgrind:enabled}%{!?with_valgrind:disabled} \
   -Dbuild-tests=false \
+  -Ddisplay-info=enabled \
 %if !0%{?with_libunwind}
   -Dlibunwind=disabled \
 %endif

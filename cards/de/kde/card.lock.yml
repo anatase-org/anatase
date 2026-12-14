@@ -1,12 +1,12 @@
 plasma-setup:
-  upstream-sha: fa6512235d261a05bb1a617967fae27e94ae9900
+  upstream-sha: 6bd976aa65efa13bbb26f2a0ac4c3d8dae620387
   patch-sha: b021fac5b1a67a2f44698d6e14e2cbf6aa33f8d5
 kwin:
   patch-sha: 0fc378024a1bc85c6105a347cba626e2e9051bb6
-  upstream-sha: ccd21a905c07c432c5688bc566a7b8d4e4267b88
+  upstream-sha: 7947f18346a8276f7a10d5b701faa00fb26168ec
 plasma-mobile:
   patch-sha: 31aaf38d87cf34b01a59773b3a8fcb2da9a5efa0
-  upstream-sha: bb3608b204a63d7c423fc3453597a0391bd8b992
+  upstream-sha: c633cec9b8352f4227ff250376bae444889f886b
 plasma-login-manager:
   patch-sha: 48ce293aac112df24f4ecb3b4bafc087463ddb29
-  upstream-sha: 2dd5ff809ad90319e8f41f7d3618b0ee0bf730ec
+  upstream-sha: 58e24bb8cb716e881ecfbef5ab5fa6d9f2b44cba

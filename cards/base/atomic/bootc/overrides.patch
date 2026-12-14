@@ -8,10 +8,10 @@ Subject: rename back to --json-fd
  1 file changed, 6 insertions(+), 3 deletions(-)
 
 diff --git a/crates/lib/src/cli.rs b/crates/lib/src/cli.rs
-index 8a46071c..2c9947be 100644
+index 7473d00f..8ad33f9a 100644
 --- a/crates/lib/src/cli.rs
 +++ b/crates/lib/src/cli.rs
-@@ -75,16 +75,19 @@ pub(crate) struct ProgressOptions {
+@@ -73,16 +73,19 @@ pub(crate) struct ProgressOptions {
      /// File descriptor number which must refer to an open pipe.
      ///
      /// Progress is written as JSON lines to this file descriptor.
@@ -652,7 +652,7 @@ index c012797a..425b63b0 100644
  
  impl ExportOpts<'_, '_> {
 diff --git a/crates/ostree-ext/tests/it/main.rs b/crates/ostree-ext/tests/it/main.rs
-index d82c1586..b20ce9ea 100644
+index bb1705b4..5296dbf6 100644
 --- a/crates/ostree-ext/tests/it/main.rs
 +++ b/crates/ostree-ext/tests/it/main.rs
 @@ -15,8 +15,8 @@ use ocidir::oci_spec::distribution::Reference;
@@ -711,7 +711,7 @@ Assisted-by: AI
  2 files changed, 7 insertions(+), 16 deletions(-)
 
 diff --git a/crates/ostree-ext/src/chunking.rs b/crates/ostree-ext/src/chunking.rs
-index 35b51824..2a427366 100644
+index dea0086a..6b573096 100644
 --- a/crates/ostree-ext/src/chunking.rs
 +++ b/crates/ostree-ext/src/chunking.rs
 @@ -770,11 +770,7 @@ fn basic_packing<'a>(
@@ -801,7 +801,7 @@ Subject: Preserve image version in merge commits
  1 file changed, 7 insertions(+)
 
 diff --git a/crates/ostree-ext/src/container/store.rs b/crates/ostree-ext/src/container/store.rs
-index 4216af27..c32714ed 100644
+index 0c586283..915d0f26 100644
 --- a/crates/ostree-ext/src/container/store.rs
 +++ b/crates/ostree-ext/src/container/store.rs
 @@ -70,6 +70,7 @@
@@ -821,7 +821,7 @@ index 4216af27..c32714ed 100644
  /// The type used to store content filtering information.
  pub type MetaFilteredData = HashMap<String, HashMap<String, u32>>;
  
-@@ -1657,6 +1660,7 @@ impl ImageImporter {
+@@ -1673,6 +1676,7 @@ impl ImageImporter {
              .ostree_commit_layer
              .as_ref()
              .map(|c| c.commit.clone().unwrap());
@@ -829,7 +829,7 @@ index 4216af27..c32714ed 100644
  
          let root_is_transient = if let Some(base) = base_commit.as_ref() {
              let rootf = self.repo.read_commit(&base, gio::Cancellable::NONE)?.0;
-@@ -1766,6 +1770,9 @@ impl ImageImporter {
+@@ -1782,6 +1786,9 @@ impl ImageImporter {
              META_CONFIG,
              import.config.to_canon_json_string()?.to_variant(),
          );
@@ -850,10 +850,10 @@ Subject: Optimize pure OSTree image imports
  1 file changed, 38 insertions(+)
 
 diff --git a/crates/ostree-ext/src/container/store.rs b/crates/ostree-ext/src/container/store.rs
-index c32714ed..750dd6e8 100644
+index 915d0f26..046cca16 100644
 --- a/crates/ostree-ext/src/container/store.rs
 +++ b/crates/ostree-ext/src/container/store.rs
-@@ -1414,6 +1414,44 @@ impl ImageImporter {
+@@ -1430,6 +1430,44 @@ impl ImageImporter {
  
          let txn = repo.auto_transaction(cancellable)?;
  

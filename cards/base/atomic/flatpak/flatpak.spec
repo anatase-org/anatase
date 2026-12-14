@@ -12,7 +12,7 @@
 %bcond malcontent %[!0%{?rhel}]
 
 Name:           flatpak
-Version:        1.18.4
+Version:        1.18.6
 Release:        %autorelease
 Summary:        Application deployment framework for desktop apps
 

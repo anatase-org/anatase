@@ -251,10 +251,10 @@ gamescope the game could get stuck in low power states.
  1 file changed, 1 insertion(+)
 
 diff --git a/src/amd/vulkan/00-radv-defaults.conf b/src/amd/vulkan/00-radv-defaults.conf
-index e9e76c3e776..26bb9e3909c 100644
+index 5d194af5d32..95d32154e2b 100644
 --- a/src/amd/vulkan/00-radv-defaults.conf
 +++ b/src/amd/vulkan/00-radv-defaults.conf
-@@ -158,6 +158,7 @@ Application bugs worked around in this file:
+@@ -162,6 +162,7 @@ Application bugs worked around in this file:
          </application>
  
          <application name="Forza Horizon 5" application_name_match="ForzaHorizon5.exe">
