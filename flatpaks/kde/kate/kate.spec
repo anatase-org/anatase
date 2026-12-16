@@ -10,7 +10,7 @@ ExcludeArch: %{ix86}
 
 Name:    kate
 Summary: Advanced Text Editor
-Version: 26.08.3
+Version: 26.12.0
 Release: 1%{?dist}
 
 # kwrite LGPLv2+
@@ -144,7 +144,6 @@ make test ARGS="--output-on-failure --timeout 20" -C %{_target_platform} ||:
 %dir %{_kf6_plugindir}/ktexteditor/
 %{_kf6_plugindir}/ktexteditor/compilerexplorer.so
 %{_kf6_plugindir}/ktexteditor/externaltoolsplugin.so
-%{_kf6_plugindir}/ktexteditor/katebacktracebrowserplugin.so
 %{_kf6_plugindir}/ktexteditor/katebuildplugin.so
 %{_kf6_plugindir}/ktexteditor/katecloseexceptplugin.so
 %{_kf6_plugindir}/ktexteditor/katecolorpickerplugin.so
@@ -176,6 +175,8 @@ make test ARGS="--output-on-failure --timeout 20" -C %{_target_platform} ||:
 %{_kf6_plugindir}/ktexteditor/eslintplugin.so
 %{_kf6_plugindir}/ktexteditor/formatplugin.so
 %{_kf6_plugindir}/ktexteditor/rbqlplugin.so
+%{_kf6_plugindir}/ktexteditor/gitdecorationsplugin.so
+%{_kf6_plugindir}/ktexteditor/katedeploymentplugin.so
 %{_kf6_plugindir}/kio/kio_kateexec.so
 %{_kf6_plugindir}/ktexteditor/kateshownonprintableplugin.so
 # Needed for the kateexec tool
@@ -189,6 +190,15 @@ make test ARGS="--output-on-failure --timeout 20" -C %{_target_platform} ||:
 
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
 * Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
 - 26.08.3
 

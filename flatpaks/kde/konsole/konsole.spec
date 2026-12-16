@@ -8,7 +8,7 @@
 
 Name:    konsole
 Summary: KDE Terminal emulator
-Version: 26.08.3
+Version: 26.12.0
 Release: 1%{?dist}
 
 License: CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.0-only AND LGPL-2.1-only AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only)
@@ -18,9 +18,6 @@ Source0: https://download.kde.org/%{stable_kf6}/release-service/%{version}/src/%
 ## upstreamable patches
 
 ## upstream patches
-# Add per-indicator settings for container tab color and terminal footer
-# https://invent.kde.org/utilities/konsole/-/merge_requests/1216
-Patch0:  konsole-add-per-indicator-settings-for-container-tab-color-and-terminal-footer.patch
 
 ## downstream patches
 Patch200: konsole-history_location_default.patch
@@ -122,6 +119,7 @@ xvfb-run -a bash -c "%ctest" || :
 
 %files -f konsole.lang
 %doc README*
+%{_kf6_datadir}/config.kcfg/konsole.kcfg
 %{_kf6_bindir}/konsole
 %{_kf6_bindir}/konsoleprofile
 %{_kf6_datadir}/applications/org.kde.konsole.desktop
@@ -145,6 +143,15 @@ xvfb-run -a bash -c "%ctest" || :
 
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
 * Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
 - 26.08.3
 

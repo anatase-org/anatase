@@ -1,0 +1,67 @@
+Fix FTBFS with gtk4
+
+diff -up chromium-159.0.8154.33/ui/gtk/BUILD.gn.ftbfs-gtk4 chromium-159.0.8154.33/ui/gtk/BUILD.gn
+--- chromium-159.0.8154.33/ui/gtk/BUILD.gn.ftbfs-gtk4	2026-11-23 22:42:15.000000000 +0100
++++ chromium-159.0.8154.33/ui/gtk/BUILD.gn	2026-12-04 18:09:38.990244929 +0100
+@@ -60,6 +60,9 @@ generate_stubs("gtk_stubs") {
+     "gtk.sigs",
+     "gio.sigs",
+   ]
++  if (gtk_version == 3) {
++    sources += [ "gtk3.sigs" ]
++  }
+   extra_header = "gtk.fragment"
+   output_name = "gtk_stubs"
+   public_deps = [
+diff -up chromium-159.0.8154.33/ui/gtk/gtk3.sigs.ftbfs-gtk4 chromium-159.0.8154.33/ui/gtk/gtk3.sigs
+--- chromium-159.0.8154.33/ui/gtk/gtk3.sigs.ftbfs-gtk4	2026-12-04 17:56:10.900037629 +0100
++++ chromium-159.0.8154.33/ui/gtk/gtk3.sigs	2026-12-04 17:56:10.900037629 +0100
+@@ -0,0 +1,2 @@
++void gtk_icon_theme_get_search_path(GtkIconTheme* icon_theme, gchar*** path, gint* n_elements);
++void gtk_icon_theme_set_search_path(GtkIconTheme* icon_theme, const gchar** path, gint n_elements);
+diff -up chromium-159.0.8154.33/ui/gtk/gtk_compat.h.ftbfs-gtk4 chromium-159.0.8154.33/ui/gtk/gtk_compat.h
+--- chromium-159.0.8154.33/ui/gtk/gtk_compat.h.ftbfs-gtk4	2026-11-23 22:42:15.000000000 +0100
++++ chromium-159.0.8154.33/ui/gtk/gtk_compat.h	2026-12-04 17:56:10.900370758 +0100
+@@ -33,6 +33,9 @@ extern "C" {
+ #include "ui/gtk/gio.sigs"
+ #include "ui/gtk/gsk.sigs"
+ #include "ui/gtk/gtk.sigs"
++#if !GTK_CHECK_VERSION(4, 0, 0)
++#include "ui/gtk/gtk3.sigs"
++#endif
+ }
+ 
+ #define GDK_KEY_PRESS Do_not_use_GDK_KEY_PRESS_because_it_is_not_ABI_compatible
+diff -up chromium-159.0.8154.33/ui/gtk/gtk.sigs.ftbfs-gtk4 chromium-159.0.8154.33/ui/gtk/gtk.sigs
+--- chromium-159.0.8154.33/ui/gtk/gtk.sigs.ftbfs-gtk4	2026-11-23 22:42:15.000000000 +0100
++++ chromium-159.0.8154.33/ui/gtk/gtk.sigs	2026-12-04 17:56:10.900175572 +0100
+@@ -49,8 +49,6 @@ gint gtk_icon_info_get_base_size(GtkIcon
+ gint gtk_icon_info_get_base_scale(GtkIconInfo* icon_info);
+ void gtk_icon_info_load_symbolic_for_context_async(GtkIconInfo* icon_info, GtkStyleContext* context, GCancellable* cancellable, GAsyncReadyCallback callback, gpointer user_data);
+ GdkPixbuf* gtk_icon_info_load_symbolic_for_context_finish(GtkIconInfo* icon_info, GAsyncResult* res, gboolean* was_symbolic, GError** error);
+-void gtk_icon_theme_get_search_path(GtkIconTheme* icon_theme, gchar*** path, gint* n_elements);
+-void gtk_icon_theme_set_search_path(GtkIconTheme* icon_theme, const gchar** path, gint n_elements);
+ void gtk_icon_theme_prepend_search_path(GtkIconTheme* icon_theme, const gchar* path);
+ void gtk_snapshot_render_background(GtkSnapshot* snapshot, GtkStyleContext* context, double x, double y, double width, double height);
+ GType gtk_menu_get_type(void);
+diff -up chromium-159.0.8154.33/ui/gtk/gtk_util.cc.ftbfs-gtk4 chromium-159.0.8154.33/ui/gtk/gtk_util.cc
+--- chromium-159.0.8154.33/ui/gtk/gtk_util.cc.ftbfs-gtk4	2026-11-23 22:42:15.000000000 +0100
++++ chromium-159.0.8154.33/ui/gtk/gtk_util.cc	2026-12-04 17:56:10.900615144 +0100
+@@ -757,6 +757,7 @@ GtkIconTheme* GetDefaultIconTheme() {
+ 
+ base::ScopedClosureRunner PrependIconThemeSearchPathForTesting(
+     const base::FilePath& path) {
++#if !GTK_CHECK_VERSION(4, 0, 0)
+   if (GtkCheckVersion(4)) {
+     return base::ScopedClosureRunner();
+   }
+@@ -772,6 +773,9 @@ base::ScopedClosureRunner PrependIconThe
+         g_strfreev(search_path);
+       },
+       theme, search_path, n_elements));
++#else
++  return base::ScopedClosureRunner();
++#endif
+ }
+ 
+ base::ScopedClosureRunner AddGlobalCssForTesting(const std::string& css) {

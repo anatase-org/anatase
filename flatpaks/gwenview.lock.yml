@@ -5,4 +5,4 @@ kde/kcolorpicker:
 kde/kimageannotator:
   upstream-sha: c5991024ab990c3bea6001bb51d1c94a93eabd4f
 kde/gwenview:
-  upstream-sha: dd2d1564d42ed2ae3ec6fb8901c06adf666f5c44
+  upstream-sha: ab0cc6f49cc7c586d34df2b3e7e66b05a7376031

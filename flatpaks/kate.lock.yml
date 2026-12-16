@@ -1,10 +1,10 @@
 kde/kate:
-  upstream-sha: e1cece9747b57471cc79be66f2f1308adc160740
+  upstream-sha: e8e9649e25ffc5b6565f29548c9e819744a4e876
 kde/konsole:
-  upstream-sha: d1964e9427c9e8532602a3b0b4ec5a8977f018e7
+  upstream-sha: ee99666cbc537a849bd6bae654e6780f4785523d
 kde/markdownpart:
-  upstream-sha: 93ed912d78ef3e9f656124777b85a1736c9d47f5
+  upstream-sha: badb74ef17a7541aa2a0a5d02ad3b2cf49e245ed
 kde/svgpart:
-  upstream-sha: 497815e943cf73db879ceb6ce6c001fab1dcce46
+  upstream-sha: 6a5546c67670bb933858a0f84af800ad955f1e8a
 kde/qtkeychain:
   upstream-sha: 7f88933cd96b93420652f9cbaee851dce8549c26

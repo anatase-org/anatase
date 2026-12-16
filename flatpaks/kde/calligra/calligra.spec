@@ -7,8 +7,8 @@
 
 #global external_lilypond_fonts 1
 
-Name:    calligra 
-Version: 26.08.3
+Name:    calligra
+Version: 26.12.0
 Release: 1%{?dist}
 Summary: An integrated office suite
 
@@ -118,6 +118,7 @@ BuildRequires: pkgconfig(libetonyek-0.1)
 BuildRequires: pkgconfig(poppler-qt6)
 BuildRequires: pkgconfig(poppler)
 BuildRequires: pkgconfig(libgit2)
+BuildRequires: cmake(QRtfReader)
 
 # -- The following OPTIONAL packages have not been found:
 # * Qt6QmlCompilerPlusPrivate
@@ -250,6 +251,12 @@ Supplements: (%{name}-words and okular)
 %{summary}.
 %endif
 
+%package devel
+Summary: Development files for %{name}
+Requires: %{name}%{?_isa} = %{version}-%{release}
+%description devel
+%{summary}.
+
 
 %prep
 %autosetup -p1
@@ -335,7 +342,6 @@ done
 %{_kf6_libdir}/libkowv2.so*
 %{_kf6_libdir}/libkundo2.so*
 %{_kf6_libdir}/libpigmentcms.so*
-%{_kf6_libdir}/libRtfReader.so*
 %dir %{_kf6_qtplugindir}/calligra/
 %dir %{_kf6_qtplugindir}/calligra/colorspaces/
 %{_kf6_qtplugindir}/calligra/colorspaces/kolcmsengine.so
@@ -510,8 +516,21 @@ done
 %{_kf6_datadir}/applications/okularApplication_wpd_calligra.desktop
 %endif
 
+%files devel
+%{_includedir}/sheets/
+%{_includedir}/calligra*/
+%{_kf6_libdir}/cmake/CalligraQt6/
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
 * Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
 - 26.08.3
 

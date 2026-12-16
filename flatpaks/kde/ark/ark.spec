@@ -8,7 +8,7 @@ ExcludeArch: %{ix86}
 
 Name:    ark
 Summary: Archive manager
-Version: 26.08.3
+Version: 26.12.0
 Release: 1%{?dist}
 
 # icons are LGPL-3.0-only
@@ -128,7 +128,6 @@ desktop-file-validate %{buildroot}%{_kf6_datadir}/applications/org.kde.ark.deskt
 
 %files -f %{name}.lang
 %license COPYING*
-%{_sysconfdir}/xdg/arkrc
 %{_kf6_datadir}/qlogging-categories6/%{name}*
 %{_kf6_bindir}/ark
 %{_kf6_datadir}/config.kcfg/ark.kcfg
@@ -148,6 +147,15 @@ desktop-file-validate %{buildroot}%{_kf6_datadir}/applications/org.kde.ark.deskt
 
 
 %changelog
+* Wed Dec 09 2026 Steve Cossette <farchord@gmail.com> - 26.12.0-1
+- 26.12.0
+
+* Fri Nov 27 2026 Steve Cossette <farchord@gmail.com> - 26.11.90-1
+- 26.11.90
+
+* Sun Nov 15 2026 Steve Cossette <farchord@gmail.com> - 26.11.80-1
+- 26.11.80
+
 * Sun Nov 08 2026 Steve Cossette <farchord@gmail.com> - 26.08.3-1
 - 26.08.3
 

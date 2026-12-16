@@ -1,0 +1,21 @@
+
+Fix ERROR Unresolved dependencies.
+
+//tools/binary_size/libsupersize/viewer/caspian:caspian-lib(//build/toolchain/linux/unbundle:default)
+needs //third_party/zstd:headers(//build/toolchain/linux/unbundle:default)
+
+diff -up chromium-159.0.8154.33/build/linux/unbundle/zstd.gn.me chromium-159.0.8154.33/build/linux/unbundle/zstd.gn
+--- chromium-159.0.8154.33/build/linux/unbundle/zstd.gn.me	2026-12-03 14:02:36.935590630 -0500
++++ chromium-159.0.8154.33/build/linux/unbundle/zstd.gn	2026-12-03 14:04:40.548824564 -0500
+@@ -17,6 +17,11 @@ shim_headers("zstd_headers") {
+   ]
+ }
+ 
++source_set("headers") {
++  public_configs = [ ":system_zstd" ]
++  public_deps = [ ":zstd_headers" ]
++}
++
+ source_set("compress") {
+   public_configs = [ ":system_zstd" ]
+   public_deps = [ ":zstd_headers" ]

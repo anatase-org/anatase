@@ -1,0 +1,12 @@
+diff -up chromium-159.0.8154.33/build/config/sanitizers/BUILD.gn.me chromium-159.0.8154.33/build/config/sanitizers/BUILD.gn
+--- chromium-159.0.8154.33/build/config/sanitizers/BUILD.gn.me	2026-12-03 14:21:06.667023518 -0500
++++ chromium-159.0.8154.33/build/config/sanitizers/BUILD.gn	2026-12-03 14:23:52.901800594 -0500
+@@ -773,8 +773,6 @@ config("alloc_token") {
+   if (use_alloc_token) {
+     cflags = [
+       "-fsanitize=alloc-token",
+-      "-Xclang",
+-      "-falloc-token-mode=typefunchashpointersplit",
+     ]
+     if (is_linux || is_chromeos) {
+       ldflags = [
