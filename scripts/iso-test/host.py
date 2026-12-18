@@ -1016,9 +1016,12 @@ class Harness:
         self.ui.user = user
         self.guest("launch", user=user, argv=["flatpak", "run", app_id, *arguments])
 
+        def running():
+            apps = self.guest("user-command", user=user, argv=["flatpak", "ps", "--columns=application"])
+            return app_id in apps.splitlines()
+
         def ready():
-            running = self.guest("user-command", user=user, argv=["flatpak", "ps", "--columns=application"])
-            if app_id not in running.splitlines():
+            if not running():
                 return False
             text = self.ui.capture("app-" + app_id)
             return text if self.ui.application_window_visible(window) else False
@@ -1081,6 +1084,11 @@ class Harness:
                              r"could not be loaded", "\n".join(x.get("name", "") for x in self.ui.words), re.I):
                     raise RuntimeError("Bundled browser extension is disabled or failed to load")
         self.ui.capture("app-passed-" + app_id, accessibility=False)
+        if kind == "browser":
+            # A forced exit leaves Chromium's profile locked to the old hostname,
+            # which can change across reboot as the guest acquires its network.
+            self.ui.key("ctrl", "shift", "w")
+            self.wait(lambda: not running(), self.app_timeout, f"{app_id} to exit cleanly")
         return {**evidence, "interaction": kind}
 
     def flatpak_suite(self, phase, live=False):
@@ -1099,13 +1107,14 @@ class Harness:
             raise RuntimeError("No bundled Flatpak applications found")
         fixtures = self.guest("fixtures", user=user)
         for app_id in apps:
+            record = self.stage(f"{phase}: {app_id}", lambda app_id=app_id: self.app(app_id, user, fixtures),
+                                fatal=False)
+            if app_id == "org.anatase.Browser" and record["status"] == "passed":
+                continue  # The browser check already waited for a clean exit.
             try:
-                self.stage(f"{phase}: {app_id}", lambda app_id=app_id: self.app(app_id, user, fixtures), fatal=False)
-            finally:
-                try:
-                    self.guest("user-command", user=user, argv=["flatpak", "kill", app_id])
-                except RuntimeError:
-                    pass  # An early-exiting/crashed app was already recorded as failed.
+                self.guest("user-command", user=user, argv=["flatpak", "kill", app_id])
+            except RuntimeError:
+                pass  # An early-exiting/crashed app was already recorded as failed.
         # Unknown extensions cannot disappear behind a successful application count.
         extensions = [ref for ref in inventory["refs"] if ref.startswith("runtime/org.anatase.")
                       and not ref.startswith("runtime/org.anatase.Platform/")]

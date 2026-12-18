@@ -5,6 +5,7 @@ import base64
 from contextlib import redirect_stdout
 import importlib.util
 import io
+import itertools
 import json
 from pathlib import Path
 import socket
@@ -272,6 +273,42 @@ class Acceptance(unittest.TestCase):
         with patch("host.time.sleep"):
             with self.assertRaises(TimeoutError):
                 h.app("org.anatase.Calculator", "isotest", "/home/isotest/Documents/test")
+
+    def test_browser_waits_for_exit_before_reboot(self):
+        h = self.make_harness()
+        browser = "org.anatase.Browser"
+        h.ui = Mock()
+        after_close = Mock(side_effect=[browser, "org.anatase.Calculator"])
+
+        def guest_command(action, **kwargs):
+            if action == "inventory":
+                return {"refs": [f"app/{browser}/x86_64/stable"]}
+            if action == "fixtures":
+                return "/home/isotest/Documents/test"
+            if action == "user-command":
+                self.assertEqual(kwargs["argv"], ["flatpak", "ps", "--columns=application"])
+                return after_close() if h.ui.key.called else browser
+
+        h.guest = guest_command
+        with patch("host.time.sleep"):
+            h.flatpak_suite("installed")
+        self.assertEqual(h.records[0]["status"], "passed")
+        h.ui.key.assert_called_once_with("ctrl", "shift", "w")
+        self.assertEqual(after_close.call_count, 2)
+
+    def test_stuck_browser_fails_and_is_killed(self):
+        h = self.make_harness()
+        browser = "org.anatase.Browser"
+        h.ui = Mock()
+        h.diagnostics = Mock()
+        h.guest = Mock(side_effect=lambda action, **kwargs: {"refs": [f"app/{browser}/x86_64/stable"]}
+                       if action == "inventory" else browser)
+        h.app_timeout = 5
+        with patch("host.time.monotonic", side_effect=itertools.count()), patch("host.time.sleep"):
+            h.flatpak_suite("installed")
+        self.assertEqual(h.records[0]["status"], "failed")
+        self.assertIn("to exit cleanly", h.records[0]["error"])
+        h.guest.assert_called_with("user-command", user=h.user, argv=["flatpak", "kill", browser])
 
     def test_taskbar_button_does_not_count_as_a_rendered_application_window(self):
         h = self.make_harness()
