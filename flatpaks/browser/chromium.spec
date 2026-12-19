@@ -253,7 +253,7 @@
 %endif
 
 Name:	chromium
-Version: 159.0.8154.58
+Version: 159.0.8154.107
 Release: 1%{?dist}
 Summary: A WebKit (Blink) powered web browser that Google doesn't want you to use
 Url: http://www.chromium.org/Home
@@ -1715,6 +1715,245 @@ fi
 %endif
 
 %changelog
+* Wed Dec 16 2026 Than Ngo <than@redhat.com> - 159.0.8154.107-1
+- 159.0.8154.107, fix 236 CVEs
+  * CVE-2026-153096: Type confusion in V8
+  * CVE-2026-153097: Use after free in UI
+  * CVE-2026-153098: Use after free in Bluetooth
+  * CVE-2026-153099: Use after free in Ruby
+  * CVE-2026-153100: Use after free in BFCache
+  * CVE-2026-153101: Use after free in CSS
+  * CVE-2026-153102: Use after free in Contextual Tasks
+  * CVE-2026-153103: Use after free in PDF
+  * CVE-2026-153104: Use after free in Parser
+  * CVE-2026-153105: Use after free in Views
+  * CVE-2026-153106: Confused deputy in Mobile
+  * CVE-2026-153107: Use after free in ServiceWorker
+  * CVE-2026-153108: Race condition in V8
+  * CVE-2026-153109: Use after free in Loader
+  * CVE-2026-153110: Use after free in WebUI
+  * CVE-2026-153111: Concurrent execution using shared resource with improper synchronization in FileSystem
+  * CVE-2026-153112: Use after free in CSS
+  * CVE-2026-153113: Use after free in DOM
+  * CVE-2026-153114: Integer overflow in Core
+  * CVE-2026-153115: Use after free in Views
+  * CVE-2026-153116: Use after free in Core
+  * CVE-2026-153117: Use after free in WebAppInstalls
+  * CVE-2026-153118: Concurrent execution using shared resource with improper synchronization in CacheStorage
+  * CVE-2026-153119: Use after free in Navigation
+  * CVE-2026-153120: Use after free in Downloads
+  * CVE-2026-153121: Improper input validation in WebView
+  * CVE-2026-153122: Use after free in Scroll
+  * CVE-2026-153123: Use after free in WebAppInstalls
+  * CVE-2026-153124: Use after free in Layout
+  * CVE-2026-153125: Use after free in Serial
+  * CVE-2026-153126: Use after free in Downloads
+  * CVE-2026-153127: Incorrect reference resolution in Downloads
+  * CVE-2026-153128: Use after free in SidePanel
+  * CVE-2026-153129: Type confusion in V8
+  * CVE-2026-153130: Use after free in Paint
+  * CVE-2026-153131: Concurrent execution using shared resource with improper synchronization in Core
+  * CVE-2026-153132: Use after free in MediaStream
+  * CVE-2026-153133: Integer overflow in Workers
+  * CVE-2026-153134: Use after free in Tint
+  * CVE-2026-153135: Improper privilege management in Workers
+  * CVE-2026-153136: Uninitialized resource in Skia
+  * CVE-2026-153137: Use after free in Preload
+  * CVE-2026-153138: Use after free in Loader
+  * CVE-2026-153139: Use after free in SVG
+  * CVE-2026-153140: Use after free in Safebrowsing
+  * CVE-2026-153141: Use after free in PDF
+  * CVE-2026-153142: Buffer overflow in PDFium
+  * CVE-2026-153143: Use after free in WebGL
+  * CVE-2026-153144: Use after free in Fullscreen
+  * CVE-2026-153145: Concurrent execution using shared resource with improper synchronization in Canvas
+  * CVE-2026-153146: Out of bounds write in ANGLE
+  * CVE-2026-153147: Type confusion in V8
+  * CVE-2026-153148: Use after free in DOM
+  * CVE-2026-153149: Origin validation error in Offline
+  * CVE-2026-153150: Use after free in Preload
+  * CVE-2026-153151: Use after free in DOM
+  * CVE-2026-153152: Use after free in Views
+  * CVE-2026-153153: Use after free in Sessions
+  * CVE-2026-153154: Use after free in Browser
+  * CVE-2026-153155: Missing authorization in Core
+  * CVE-2026-153156: Improper input validation in Desktop
+  * CVE-2026-153157: Use after free in WebAudio
+  * CVE-2026-153158: Out of bounds write in Media
+  * CVE-2026-153159: Use after free in Extensions
+  * CVE-2026-153160: Uninitialized resource in Skia
+  * CVE-2026-153161: Use of released resource in Skia
+  * CVE-2026-153162: Use after free in XML
+  * CVE-2026-153163: Race condition in V8
+  * CVE-2026-153164: Use after free in Input
+  * CVE-2026-153165: Use after free in WebUI
+  * CVE-2026-153166: Out of bounds read in CacheStorage
+  * CVE-2026-153167: Use after free in Autofill
+  * CVE-2026-153168: Use after free in Grid
+  * CVE-2026-153169: Use after free in CSS
+  * CVE-2026-153170: Use after free in Ozone
+  * CVE-2026-153171: Out of bounds write in Dawn
+  * CVE-2026-153172: Use after free in Navigation
+  * CVE-2026-153173: Use after free in CustomTabs
+  * CVE-2026-153174: Use after free in Inline
+  * CVE-2026-153175: Use after free in Model
+  * CVE-2026-153176: Use after free in Layout
+  * CVE-2026-153177: Use after free in Input
+  * CVE-2026-153178: Use after free in ViewTransitions
+  * CVE-2026-153179: Use after free in CSS
+  * CVE-2026-153180: Out of bounds read in Video
+  * CVE-2026-153181: Use after free in WebAppInstalls
+  * CVE-2026-153182: Use after free in XML
+  * CVE-2026-153183: Use after free in CSS
+  * CVE-2026-153184: Incorrect authorization in Headless
+  * CVE-2026-153185: Use after free in Inline
+  * CVE-2026-153186: Race condition in Bindings
+  * CVE-2026-153187: Use after free in Inline
+  * CVE-2026-153188: Use after free in CSS
+  * CVE-2026-153189: Use after free in CSS
+  * CVE-2026-153190: Use after free in Ruby
+  * CVE-2026-153191: Use after free in Auth
+  * CVE-2026-153192: Type confusion in V8
+  * CVE-2026-153193: Use after free in Auth
+  * CVE-2026-153194: Use after free in File
+  * CVE-2026-153195: Concurrent execution using shared resource with improper synchronization in V8
+  * CVE-2026-153196: Use after free in WebUI
+  * CVE-2026-153197: Use after free in Layout
+  * CVE-2026-153198: Use after free in Messaging
+  * CVE-2026-153199: Use after free in Skia
+  * CVE-2026-153200: Use after free in Ruby
+  * CVE-2026-153201: Incorrect authorization in Core
+  * CVE-2026-153202: Use after free in DOM
+  * CVE-2026-153203: Use after free in Loader
+  * CVE-2026-153204: Use after free in Geometry
+  * CVE-2026-153205: Incorrect authorization in Workers
+  * CVE-2026-153206: Incorrect authorization in FileSystem
+  * CVE-2026-153207: Use after free in Tint
+  * CVE-2026-153208: Use after free in Fullscreen
+  * CVE-2026-153209: Missing authorization in MediaCapture
+  * CVE-2026-153210: Incorrect authorization in Canvas
+  * CVE-2026-153211: Use after free in ViewTransitions
+  * CVE-2026-153212: Uninitialized resource in ServiceWorker
+  * CVE-2026-153213: Improper initialization in Simple
+  * CVE-2026-153214: Incorrect authorization in Bindings
+  * CVE-2026-153215: Use after free in Grid
+  * CVE-2026-153216: Use after free in Web Authentication (Passkeys & Security Keys)
+  * CVE-2026-153217: Use after free in DOMStorage
+  * CVE-2026-153218: Non-equivalent data transformation in WebSQL
+  * CVE-2026-153219: Use after free in Frames
+  * CVE-2026-153220: Use after free in TabStrip
+  * CVE-2026-153221: Use after free in Translate
+  * CVE-2026-153222: Type confusion in Workers
+  * CVE-2026-153223: Missing authorization in PDF
+  * CVE-2026-153224: Race condition in Turbolev
+  * CVE-2026-153225: Use after free in Media
+  * CVE-2026-153226: Buffer overflow in Dawn
+  * CVE-2026-153227: Expired pointer dereference in Tint
+  * CVE-2026-153228: Use after free in Safebrowsing
+  * CVE-2026-153229: Use after free in WebGL
+  * CVE-2026-153230: Use after free in Blink
+  * CVE-2026-153231: Type confusion in XML
+  * CVE-2026-153232: Buffer overflow in Tint
+  * CVE-2026-153233: Use after free in Canvas
+  * CVE-2026-153234: Out of bounds read in Video
+  * CVE-2026-153235: Use after free in DOM
+  * CVE-2026-153236: Use after free in Safebrowsing
+  * CVE-2026-153237: Concurrent execution using shared resource with improper synchronization in V8
+  * CVE-2026-153238: Use after free in Paint
+  * CVE-2026-153239: Buffer overflow in Device
+  * CVE-2026-153240: Incomplete cleanup in Simple
+  * CVE-2026-153241: Buffer overflow in Tint
+  * CVE-2026-153242: Use after free in Layout
+  * CVE-2026-153243: Use after free in Permissions
+  * CVE-2026-153244: Buffer overflow in V8
+  * CVE-2026-153245: Use after free in Omnibox
+  * CVE-2026-153246: Privilege elevation in Sandbox
+  * CVE-2026-153247: Use after free in Inline
+  * CVE-2026-153248: Use after free in Animation
+  * CVE-2026-153249: Type confusion in V8
+  * CVE-2026-153250: Use after free in DOM
+  * CVE-2026-153251: Use after free in Desktop
+  * CVE-2026-153252: Use after free in Editing
+  * CVE-2026-153253: Race condition in V8
+  * CVE-2026-153254: Origin validation error in Downloads
+  * CVE-2026-153255: Use after free in FileSystem
+  * CVE-2026-153256: Use after free in TabStrip
+  * CVE-2026-153257: Incomplete cleanup in PDF
+  * CVE-2026-153258: Free of non-heap memory in XML
+  * CVE-2026-153259: Missing authorization in SiteIsolation
+  * CVE-2026-153260: Use after free in Core
+  * CVE-2026-153261: Race condition in V8
+  * CVE-2026-153262: Incorrect authorization in Loader
+  * CVE-2026-153263: Incorrect reference resolution in Desktop
+  * CVE-2026-153264: Race condition in Editing
+  * CVE-2026-153265: Buffer overflow in V8
+  * CVE-2026-153266: Type confusion in Turbolev
+  * CVE-2026-153267: Use of released resource in Skia
+  * CVE-2026-153268: Use after free in Network
+  * CVE-2026-153269: Use after free in Workers
+  * CVE-2026-153270: Use after free in SVG
+  * CVE-2026-153271: Use after free in Sessions
+  * CVE-2026-153272: Incorrect authorization in PDF
+  * CVE-2026-153273: Use after free in Selection
+  * CVE-2026-153274: Use after free in Input
+  * CVE-2026-153275: Use after free in Editing
+  * CVE-2026-153276: Uninitialized resource in Dawn
+  * CVE-2026-153277: Incorrect authorization in TrustedWebActivities
+  * CVE-2026-153278: Use after free in WebCodecs
+  * CVE-2026-153279: Use after free in Input
+  * CVE-2026-153280: Use after free in BFCache
+  * CVE-2026-153281: Use after free in Navigation
+  * CVE-2026-153282: Use after free in Media
+  * CVE-2026-153283: Use after free in Autofill
+  * CVE-2026-153284: Use after free in SiteIsolation
+  * CVE-2026-153285: Use after free in Navigation
+  * CVE-2026-153286: Use after free in Accessibility
+  * CVE-2026-153287: Use after free in ServiceWorker
+  * CVE-2026-153288: Improper state validation in History
+  * CVE-2026-153289: Out of bounds write in V8
+  * CVE-2026-153290: Uninitialized resource in Dawn
+  * CVE-2026-153291: Use after free in PictureInPicture
+  * CVE-2026-153292: Use after free in Canvas
+  * CVE-2026-153293: Incomplete cleanup in GuestView
+  * CVE-2026-153294: Memory corruption in ShapeDetection
+  * CVE-2026-153295: Type confusion in V8
+  * CVE-2026-153296: Use after free in Navigation
+  * CVE-2026-153297: Buffer overflow in Tint
+  * CVE-2026-153298: Incorrect reference resolution in OptimizationGuide
+  * CVE-2026-153299: Use after free in Tint
+  * CVE-2026-153300: Use after free in AppManifest
+  * CVE-2026-153301: Type confusion in V8
+  * CVE-2026-153302: Incorrect authorization in SiteIsolation
+  * CVE-2026-153303: Use after free in MediaStream
+  * CVE-2026-153304: Improper input validation in CustomTabs
+  * CVE-2026-153305: Out of bounds read in Skia
+  * CVE-2026-153306: Use after free in Loader
+  * CVE-2026-153307: Incorrect authorization in Paint
+  * CVE-2026-153308: Buffer overflow in ThreadPool
+  * CVE-2026-153309: UI misrepresentation in Payments
+  * CVE-2026-153310: Incorrect authorization in Cache
+  * CVE-2026-153311: Information leak in Paint
+  * CVE-2026-153312: Information leak in Loader
+  * CVE-2026-153313: Incorrect authorization in Media
+  * CVE-2026-153314: Use after free in MediaCapture
+  * CVE-2026-153315: Use after free in Paint
+  * CVE-2026-153316: Use after free in PageInfo
+  * CVE-2026-153317: Uninitialized resource in Skia
+  * CVE-2026-153318: Use after free in OptimizationGuide
+  * CVE-2026-153319: Missing authorization in Navigation
+  * CVE-2026-153320: Use after free in Layout
+  * CVE-2026-153321: Use after free in Workers
+  * CVE-2026-153322: Use after free in Bluetooth
+  * CVE-2026-153323: Use after free in Fieldset
+  * CVE-2026-153324: Type confusion in Tint
+  * CVE-2026-153325: Use after free in CSS
+  * CVE-2026-153326: Use after free in SidePanel
+  * CVE-2026-153327: Concurrent execution using shared resource with improper synchronization in WebCodecs
+  * CVE-2026-153328: Use after free in Omnibox
+  * CVE-2026-153329: Improper state validation in FileSystem
+  * CVE-2026-153330: UI misrepresentation in Autofill
+  * CVE-2026-153331: Out of bounds write in V8
+
 * Wed Dec 09 2026 Than Ngo <than@redhat.com> - 159.0.8154.58-1
 - Update to 159.0.8154.58, fix 273 CVEs
   * CVE-2026-147852: Improper input validation in FileSystem
