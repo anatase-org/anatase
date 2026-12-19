@@ -214,6 +214,10 @@ postprocess: |
       install -Dm0644 /files/files/return-to-gamemode.desktop \
           /usr/share/applications/gamemode.desktop
 
+      # The SVG is installed after RPM's hicolor cache trigger has run.
+      gtk4-update-icon-cache --force --index-only /usr/share/icons/hicolor
+      QT_QPA_PLATFORM=offscreen kiconfinder6 gamemode
+
       bash -n /usr/bin/return-to-gamemode /usr/libexec/return-to-gamemode-helper
       desktop-file-validate /usr/share/applications/gamemode.desktop
       python3 - <<'PY'
