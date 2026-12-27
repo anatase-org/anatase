@@ -1,5 +1,5 @@
 kde/cfitsio:
-  upstream-sha: 6f232c22d09b3a532dd4f79a2512b56295d90b82
+  upstream-sha: ec23e858bf32e95476019597e1864fb759bd2e23
 kde/kcolorpicker:
   upstream-sha: df7d0bd7ab2efee1766a0667703b9a3d1de00a8b
 kde/kimageannotator:

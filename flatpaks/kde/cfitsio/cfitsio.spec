@@ -10,6 +10,9 @@ URL: https://heasarc.gsfc.nasa.gov/fitsio/
 Source: https://heasarc.gsfc.nasa.gov/FTP/software/fitsio/c/cfitsio-%{version}.tar.gz
 # Remove soname version check
 Patch: cfitsio-noversioncheck.patch
+# Memory safety fixes from 4.7.0 and 4.8.0, without changing the ABI
+# CVE-2026-111124, CVE-2026-111125, CVE-2026-115504
+Patch: cfitsio-4.6.4-memory-safety.patch
 
 BuildRequires: gcc-gfortran
 BuildRequires: make
