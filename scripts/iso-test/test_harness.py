@@ -274,6 +274,36 @@ class Acceptance(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 h.app("org.anatase.Calculator", "isotest", "/home/isotest/Documents/test")
 
+    def test_browser_retries_missed_navigation_despite_pinned_adblocker(self):
+        h = self.make_harness()
+        h.ui.key = Mock()
+        h.ui.type = Mock()
+        h.app_timeout = 10
+
+        def node(role, name):
+            return {"role": role, "name": name, "visible": True, "enabled": True, "rect": [1, 1, 10, 10]}
+
+        pinned = node("button", "Anatase Adblocker")
+        extensions = node("document web", "Extensions")
+        frames = iter([
+            [pinned, node("document web", "Anatase ISO Test")],
+            [],  # Accessibility tree is temporarily unavailable during navigation.
+            [pinned, extensions],
+            [pinned, extensions, node("heading", "Anatase Adblocker")],
+        ])
+
+        def capture(label):
+            h.ui.nodes = next(frames)
+
+        h.ui.capture = Mock(side_effect=capture)
+        with patch("host.time.sleep"):
+            h.open_browser_extensions()
+        self.assertEqual(h.ui.capture.call_count, 4)
+        self.assertEqual(h.ui.key.call_count, 2)
+        h.ui.key.assert_called_with("ctrl", "l")
+        self.assertEqual(h.ui.type.call_count, 2)
+        h.ui.type.assert_called_with("chrome://extensions\n")
+
     def test_browser_waits_for_exit_before_reboot(self):
         h = self.make_harness()
         browser = "org.anatase.Browser"

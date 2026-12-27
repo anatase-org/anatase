@@ -998,6 +998,26 @@ class Harness:
         self.login()
         return boot
 
+    def open_browser_extensions(self):
+        def navigate():
+            self.ui.key("ctrl", "l")
+            self.ui.type("chrome://extensions\n")
+
+        def loaded():
+            self.ui.capture("browser-extension")
+            # The pinned Adblocker button is visible even on the fixture page.
+            documents = [node["name"] for node in self.ui.nodes
+                         if node.get("visible") and node.get("role") == "document web"]
+            if "Extensions" in documents:
+                return self.ui.find(r"uBlock Origin|uBlock|Adblock", roles=("heading",))
+            # Retry a missed shortcut only when we can see a different page.
+            if documents:
+                navigate()
+            return False
+
+        navigate()
+        self.wait(loaded, self.app_timeout, "bundled adblocker on chrome://extensions")
+
     def app(self, app_id, user, fixture_root):
         evidence = {"application": app_id}
         checks = {
@@ -1071,9 +1091,7 @@ class Harness:
             runtimes = self.guest("inventory")["refs"]
             extensions = [ref for ref in runtimes if ref.startswith("runtime/org.anatase.Browser.")]
             if extensions:
-                self.ui.key("ctrl", "l")
-                self.ui.type("chrome://extensions\n")
-                self.ui.wait(r"uBlock Origin|uBlock|Adblock", timeout=self.app_timeout, label="browser-extension")
+                self.open_browser_extensions()
                 toggle = self.ui.wait(r"^On.*extension enabled$", timeout=self.app_timeout,
                                       roles=("toggle button", "check box", "switch"), label="browser-extension-enabled")
                 if "checked" in toggle and not toggle["checked"]:
