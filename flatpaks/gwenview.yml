@@ -33,7 +33,7 @@ build-deps:
 specs:
   - spec: kde/cfitsio/cfitsio.spec
     files:
-      - cfitsio-noversioncheck.patch
+      - "*.patch"
       - cfitsio.spec
     packages:
       - cfitsio

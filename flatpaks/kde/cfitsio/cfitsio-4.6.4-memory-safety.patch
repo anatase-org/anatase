@@ -1,0 +1,2195 @@
+Backport of the memory safety fixes of cfitsio 4.7.0 and 4.8.0 to 4.6.4
+
+Fixes CVE-2026-111124, CVE-2026-111125 and CVE-2026-115504.
+
+Upstream commits (https://github.com/HEASARC/cfitsio):
+  4762782 Improved tdisp handling and modified buffer sizes.
+  9d8333a Fixes in expression evaluator functions for possible memory out-of-bounds errors.
+  65a3d62 Corrected one-off bounds error from previous check-in.
+  6dcdfff Added checks for group key overflow and for plio compression.
+  bd8d127 Add a divide by zero check.
+  de7da79 Additional bounds checking for var string cols in cfitsio and fitsverify.
+  93dba91 fix: check variable-length string buffer bounds before read
+  4ad9d31 Added input buffer length checking to the rdecomp functions.
+  3418010 Added checks for numerical overflow when calculating image size.
+  aa072b0 Check string length of returned grouping location before performing copy.
+  005435e Check for cases where img ndim exceed 9.
+  85bc354 Added another divide-by-zero check to decode().
+  113781d Bug fix to ffgcdw for return values of variable length strings.  Also added new co
+  b07f2e4 Added bounds checking of input (compressed) memory array throughout hdecompress.  
+  b9964a5 Bounds checking added in several places, including for case of multiple newlines i
+  6662639 Catch corner-case of a zero length axis during read from pix file.
+  4086946 In ffgcdw, reset the starting search position to the top of the header each time. 
+  e782919 This fixes a bug introduced with the getcols.c commit of 10/21/26. That was causin
+  e744ccc Minor edit to previous check-in.  Added a check for int overflow.
+  568a4e3 Moved NAXIS check in fits_copy_image_section to an earlier point, to prevent possi
+  cfdf783 Catch possible divide by zeros and out-of-bounds reads.
+  30d38dd Minor float/int correction after AI review.
+  d462c7e Additional divide-by-zero and neg val checking.
+  2a931f8 Added ZDITHER0 range checking to imcomp_get_compressed_image_par.
+  9d9c5fb Fix compression of floating-point images with the default dithering seed
+
+Downstream change: in 4.8.0 fits_hdecompress and fits_hdecompress64 have an
+additional argument, the length of the input, and the soname changes. Here
+that version is internal (fits_hdecompress_insize) and the public functions
+keep their prototypes, so the ABI does not change.
+
+diff --git a/cfileio.c b/cfileio.c
+index 4382771..5b3650e 100644
+--- a/cfileio.c
++++ b/cfileio.c
+@@ -3285,9 +3285,6 @@ int fits_copy_image_section(
+     /* get the size of the input image */
+     fits_get_img_type(fptr, &bitpix, status);
+     fits_get_img_dim(fptr, &naxis, status);
+-    if (fits_get_img_size(fptr, naxis, naxes, status) > 0)
+-        return(*status);
+-
+     if (naxis < 1 || naxis > 4)
+     {
+         ffpmsg(
+@@ -3295,6 +3292,9 @@ int fits_copy_image_section(
+         return(*status = BAD_NAXIS);
+     }
+ 
++    if (fits_get_img_size(fptr, naxis, naxes, status) > 0)
++        return(*status);
++
+     /* create output image with same size and type as the input image */
+     /*  Will update the size later */
+     fits_create_img(newptr, bitpix, naxis, naxes, status);
+diff --git a/drvrnet.c b/drvrnet.c
+index 7a8c3b7..e5d815e 100644
+--- a/drvrnet.c
++++ b/drvrnet.c
+@@ -2634,7 +2634,7 @@ static int ftp_open_network(char *filename, FILE **ftpfile, FILE **command, int
+   #ifdef _REENTRANT
+   char *saveptr;
+   #endif
+-  char ip[SHORTLEN];
++  char ip[MAXLEN];
+   char turl[MAXLEN];
+   int port;
+   int ii,tryingtologin = 1;
+@@ -2918,7 +2918,7 @@ int ftp_file_exist(char *filename)
+   #ifdef _REENTRANT
+   char *saveptr;
+   #endif
+-  char ip[SHORTLEN];
++  char ip[MAXLEN];
+   char turl[MAXLEN];
+   int port;
+   int ii, tryingtologin = 1;
+diff --git a/eval.y b/eval.y
+index 077a338..82f3d88 100644
+--- a/eval.y
++++ b/eval.y
+@@ -6462,30 +6462,27 @@ static char ellipse(double xcen, double ycen, double xrad, double yrad,
+ 	    char *src_str,  int src_len,
+ 	    int pos)
+ {
+-  /* char fill_char = ' '; */
+-  char fill_char = '\0';
++  int endpos=0;
++  
+   if (src_len == 0) { src_len = strlen(src_str); } /* .. if constant */
+ 
+-  /* Fill destination with blanks */
+   if (pos < 0) { 
+     yyerror(0, lParse, "STRMID(S,P,N) P must be 0 or greater");
+     return -1;
+   }
+   if (pos > src_len || pos == 0) {
+-    /* pos==0: blank string requested */
+-    memset(dest_str, fill_char, dest_len);
+-  } else if (pos+dest_len > src_len) {
+-    /* Copy a subset */
++    /* pos==0: null string requested */
++    endpos=0;
++  } else if (pos-1+dest_len > src_len) {
++    /* Copy only to end of src_str */
+     int nsub = src_len-pos+1;
+-    int npad = dest_len - nsub;
++    endpos=nsub;
+     memcpy(dest_str, src_str+pos-1, nsub);
+-    /* Fill remaining string with blanks */
+-    memset(dest_str+nsub, fill_char, npad);
+   } else {
+-    /* Full string copy */
++    endpos=dest_len;
+     memcpy(dest_str, src_str+pos-1, dest_len);
+   }
+-  dest_str[dest_len] = '\0'; /* Null-terminate */
++  dest_str[endpos] = '\0'; /* Null-terminate */
+ 
+   return 0;
+ }
+diff --git a/eval_l.c b/eval_l.c
+index 9ce67eb..3e29eda 100644
+--- a/eval_l.c
++++ b/eval_l.c
+@@ -1268,17 +1268,27 @@ YY_RULE_SETUP
+ {
+                   int len;
+                   len = strlen(yytext);
++                  len--;
+ 		  while (yytext[len] == ' ')
+ 			len--;
+-                  len = len - 1;
+-		  strncpy(yylval->str,&yytext[1],len);
+-		  yylval->str[len] = '\0';
++                  if (len >= MAX_STRLEN) {
++		     char errMsg[100];
++		     yylParse->status = PARSE_SYNTAX_ERR;
++		     strcpy (errMsg,"Bit string exceeds maximum length: '");
++		     strncat(errMsg, yytext, 20);
++		     strcat (errMsg,"...'");
++		     ffpmsg (errMsg);
++                     yylval->str[0] = '\0';
++                  } else {
++		     strncpy(yylval->str,&yytext[1],len);
++		     yylval->str[len] = '\0';
++                  }
+ 		  return( BITSTR );
+ 		}
+ 	YY_BREAK
+ case 3:
+ YY_RULE_SETUP
+-#line 171 "eval.l"
++#line 181 "eval.l"
+ {
+                   int len;
+                   char tmpstring[256];
+@@ -1293,9 +1303,9 @@ YY_RULE_SETUP
+ 		    ffpmsg (errMsg);
+ 		    len = 0;
+ 		  } else {
++		    len = len - 1;
+ 		    while (yytext[len] == ' ')
+ 		      len--;
+-		    len = len - 1;
+ 		    strncpy(tmpstring,&yytext[1],len);
+ 		  }
+                   tmpstring[len] = '\0';
+@@ -1372,7 +1382,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 4:
+ YY_RULE_SETUP
+-#line 261 "eval.l"
++#line 271 "eval.l"
+ {
+                   int len;
+                   char tmpstring[256];
+@@ -1387,9 +1397,9 @@ YY_RULE_SETUP
+ 		    ffpmsg (errMsg);
+ 		    len = 0;
+ 		  } else {
++                    len = len - 1;
+ 		    while (yytext[len] == ' ')
+ 		      len--;
+-		    len = len - 1;
+ 		    strncpy(tmpstring,&yytext[1],len);
+ 		  }
+                   tmpstring[len] = '\0';
+@@ -1505,7 +1515,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 5:
+ YY_RULE_SETUP
+-#line 390 "eval.l"
++#line 400 "eval.l"
+ {
+ 		  long int constval = 0;
+ 		  char *p;
+@@ -1518,7 +1528,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 6:
+ YY_RULE_SETUP
+-#line 399 "eval.l"
++#line 409 "eval.l"
+ {
+ 		  long int constval = 0;
+ 		  char *p;
+@@ -1531,7 +1541,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 7:
+ YY_RULE_SETUP
+-#line 408 "eval.l"
++#line 418 "eval.l"
+ {
+ 		  long int constval = 0;
+ 		  char *p;
+@@ -1545,7 +1555,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 8:
+ YY_RULE_SETUP
+-#line 420 "eval.l"
++#line 430 "eval.l"
+ {
+                   yylval->lng = atol(yytext);
+ 		  return( LONG );
+@@ -1553,7 +1563,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 9:
+ YY_RULE_SETUP
+-#line 424 "eval.l"
++#line 434 "eval.l"
+ {
+                   if ((yytext[0] == 't') || (yytext[0] == 'T'))
+ 		    yylval->log = 1;
+@@ -1564,7 +1574,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 10:
+ YY_RULE_SETUP
+-#line 431 "eval.l"
++#line 441 "eval.l"
+ {
+                   yylval->dbl = atof(yytext);
+ 		  return( DOUBLE );
+@@ -1572,7 +1582,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 11:
+ YY_RULE_SETUP
+-#line 435 "eval.l"
++#line 445 "eval.l"
+ {
+                   if(        !fits_strcasecmp(yytext,"#PI") ) {
+ 		     yylval->dbl = (double)(4) * atan((double)(1));
+@@ -1594,9 +1604,20 @@ YY_RULE_SETUP
+ 		     int result;
+                      if (yytext[1] == '$') {
+                         len = strlen(yytext) - 3;
+-                        yylval->str[0]     = '#';
+-                        strncpy(yylval->str+1,&yytext[2],len);
+-                        yylval->str[len+1] = '\0';
++                        if (len >= MAX_STRLEN-1)
++                        {
++		           char errMsg[100];
++		           yylParse->status = PARSE_SYNTAX_ERR;
++		           strcpy (errMsg,"Keyword string exceeds maximum length: '");
++		           strncat(errMsg, yytext, 20);
++		           strcat (errMsg,"...'");
++		           ffpmsg (errMsg);
++                           yylval->str[0] = '\0';
++                        } else {
++                           yylval->str[0]     = '#';
++                           strncpy(yylval->str+1,&yytext[2],len);
++                           yylval->str[len+1] = '\0';
++                        }
+                         yytext = yylval->str;
+ 		     }
+                      result = (*yylParse->getData)(yylParse, yytext, (yylval));
+@@ -1606,7 +1627,7 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 12:
+ YY_RULE_SETUP
+-#line 465 "eval.l"
++#line 486 "eval.l"
+ {
+                   int len;
+                   len = strlen(yytext) - 2;
+@@ -1627,11 +1648,21 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 13:
+ YY_RULE_SETUP
+-#line 482 "eval.l"
++#line 503 "eval.l"
+ {
+ 		 int    len,type;
+-
+-                 if (yytext[0] == '$') {
++		 
++                 len=strlen(yytext);
++                 if (len >= MAX_STRLEN) {
++		    char errMsg[100];
++		    yylParse->status = PARSE_SYNTAX_ERR;
++		    strcpy (errMsg,"Variable exceeds maximum length: '");
++		    strncat(errMsg, yytext, 20);
++		    strcat (errMsg,"...'");
++		    ffpmsg (errMsg);
++                    yylval->str[0] = '\0';
++		    yytext = yylval->str;
++                 } else if (yytext[0] == '$') {
+ 		    len = strlen(yytext) - 2;
+ 		    strncpy(yylval->str,&yytext[1],len);
+ 		    yylval->str[len] = '\0';
+@@ -1643,12 +1674,24 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 14:
+ YY_RULE_SETUP
+-#line 494 "eval.l"
++#line 525 "eval.l"
+ {
+                   char *fname;
+-		  int len=0;
++		  int len=strlen(yytext);
+                   fname = &(yylval->str[0]);
+-		  while( (fname[len]=toupper(yytext[len])) ) len++;
++                  if (len >= MAX_STRLEN) {
++		    char errMsg[100];
++		    yylParse->status = PARSE_SYNTAX_ERR;
++		    strcpy (errMsg,"Function exceeds maximum length: '");
++		    strncat(errMsg, yytext, 20);
++		    strcat (errMsg,"...'");
++		    ffpmsg (errMsg);
++		    len = 0;
++                    fname[0] = '\0';
++                  } else {
++                     len = 0;
++		     while( (fname[len]=toupper(yytext[len])) ) len++;
++                  }
+ 
+                   if(      FSTRCMP(fname,"BOX(")==0 
+                         || FSTRCMP(fname,"CIRCLE(")==0 
+@@ -1680,86 +1723,86 @@ YY_RULE_SETUP
+ 	YY_BREAK
+ case 15:
+ YY_RULE_SETUP
+-#line 527 "eval.l"
++#line 570 "eval.l"
+ { return( INTCAST ); }
+ 	YY_BREAK
+ case 16:
+ YY_RULE_SETUP
+-#line 528 "eval.l"
++#line 571 "eval.l"
+ { return( FLTCAST ); }
+ 	YY_BREAK
+ case 17:
+ YY_RULE_SETUP
+-#line 529 "eval.l"
++#line 572 "eval.l"
+ { return( POWER   ); }
+ 	YY_BREAK
+ case 18:
+ YY_RULE_SETUP
+-#line 530 "eval.l"
++#line 573 "eval.l"
+ { return( NOT     ); }
+ 	YY_BREAK
+ case 19:
+ YY_RULE_SETUP
+-#line 531 "eval.l"
++#line 574 "eval.l"
+ { return( OR      ); }
+ 	YY_BREAK
+ case 20:
+ YY_RULE_SETUP
+-#line 532 "eval.l"
++#line 575 "eval.l"
+ { return( AND     ); }
+ 	YY_BREAK
+ case 21:
+ YY_RULE_SETUP
+-#line 533 "eval.l"
++#line 576 "eval.l"
+ { return( EQ      ); }
+ 	YY_BREAK
+ case 22:
+ YY_RULE_SETUP
+-#line 534 "eval.l"
++#line 577 "eval.l"
+ { return( NE      ); }
+ 	YY_BREAK
+ case 23:
+ YY_RULE_SETUP
+-#line 535 "eval.l"
++#line 578 "eval.l"
+ { return( GT      ); }
+ 	YY_BREAK
+ case 24:
+ YY_RULE_SETUP
+-#line 536 "eval.l"
++#line 579 "eval.l"
+ { return( LT      ); }
+ 	YY_BREAK
+ case 25:
+ YY_RULE_SETUP
+-#line 537 "eval.l"
++#line 580 "eval.l"
+ { return( GTE     ); }
+ 	YY_BREAK
+ case 26:
+ YY_RULE_SETUP
+-#line 538 "eval.l"
++#line 581 "eval.l"
+ { return( LTE     ); }
+ 	YY_BREAK
+ case 27:
+ YY_RULE_SETUP
+-#line 539 "eval.l"
++#line 582 "eval.l"
+ { return( XOR     ); }
+ 	YY_BREAK
+ case 28:
+ /* rule 28 can match eol */
+ YY_RULE_SETUP
+-#line 540 "eval.l"
++#line 583 "eval.l"
+ { return( '\n'    ); }
+ 	YY_BREAK
+ case 29:
+ YY_RULE_SETUP
+-#line 541 "eval.l"
++#line 584 "eval.l"
+ { return( yytext[0] ); }
+ 	YY_BREAK
+ case 30:
+ YY_RULE_SETUP
+-#line 542 "eval.l"
++#line 585 "eval.l"
+ ECHO;
+ 	YY_BREAK
+-#line 1763 "eval_l.c"
++#line 1806 "eval_l.c"
+ case YY_STATE_EOF(INITIAL):
+ 	yyterminate();
+ 
+@@ -2940,7 +2983,7 @@ void yyfree (void * ptr , yyscan_t yyscanner)
+ 
+ #define YYTABLES_NAME "yytables"
+ 
+-#line 542 "eval.l"
++#line 585 "eval.l"
+ 
+ 
+ int yywrap(yyscan_t scanner)
+diff --git a/eval_y.c b/eval_y.c
+index f124f1f..4d4bb41 100644
+--- a/eval_y.c
++++ b/eval_y.c
+@@ -8700,30 +8700,27 @@ static char ellipse(double xcen, double ycen, double xrad, double yrad,
+ 	    char *src_str,  int src_len,
+ 	    int pos)
+ {
+-  /* char fill_char = ' '; */
+-  char fill_char = '\0';
++  int endpos=0;
++  
+   if (src_len == 0) { src_len = strlen(src_str); } /* .. if constant */
+ 
+-  /* Fill destination with blanks */
+   if (pos < 0) { 
+     yyerror(0, lParse, "STRMID(S,P,N) P must be 0 or greater");
+     return -1;
+   }
+   if (pos > src_len || pos == 0) {
+-    /* pos==0: blank string requested */
+-    memset(dest_str, fill_char, dest_len);
+-  } else if (pos+dest_len > src_len) {
+-    /* Copy a subset */
++    /* pos==0: null string requested */
++    endpos=0;
++  } else if (pos-1+dest_len > src_len) {
++    /* Copy only to end of src_str */
+     int nsub = src_len-pos+1;
+-    int npad = dest_len - nsub;
++    endpos=nsub;
+     memcpy(dest_str, src_str+pos-1, nsub);
+-    /* Fill remaining string with blanks */
+-    memset(dest_str+nsub, fill_char, npad);
+   } else {
+-    /* Full string copy */
++    endpos=dest_len;
+     memcpy(dest_str, src_str+pos-1, dest_len);
+   }
+-  dest_str[dest_len] = '\0'; /* Null-terminate */
++  dest_str[endpos] = '\0'; /* Null-terminate */
+ 
+   return 0;
+ }
+diff --git a/fits_hdecompress.c b/fits_hdecompress.c
+index 5d228c1..88af054 100644
+--- a/fits_hdecompress.c
++++ b/fits_hdecompress.c
+@@ -47,9 +47,11 @@ The following modifications have been made to the original code:
+ #endif
+ 
+ static long nextchar;
++static long inputBuffSize=0;
++static int inputBuffErr=0;
+ 
+-static int decode(unsigned char *infile, int *a, int na, int *nx, int *ny, int *scale);
+-static int decode64(unsigned char *infile, LONGLONG *a, int na, int *nx, int *ny, int *scale);
++static int decode(unsigned char *infile, long insize, int *a, int na, int *nx, int *ny, int *scale);
++static int decode64(unsigned char *infile, long insize, LONGLONG *a, int na, int *nx, int *ny, int *scale);
+ static int hinv(int a[], int nx, int ny, int smooth ,int scale);
+ static int hinv64(LONGLONG a[], int nx, int ny, int smooth ,int scale);
+ static void undigitize(int a[], int nx, int ny, int scale);
+@@ -82,13 +84,14 @@ static void read_bdirect64(unsigned char *infile, LONGLONG a[], int n, int nqx,
+ static int  input_huffman(unsigned char *infile);
+ 
+ /* ---------------------------------------------------------------------- */
+-int fits_hdecompress(unsigned char *input, int smooth, int *a, int na, int *ny, int *nx, 
+-                     int *scale, int *status)
++int fits_hdecompress_insize(unsigned char *input, long insize, int smooth, 
++                int *a, int na, int *ny, int *nx, int *scale, int *status)
+ {
+   /* 
+      decompress the input byte stream using the H-compress algorithm
+   
+    input  - input array of compressed bytes
++   insize - length of input array
+    a - pre-allocated array to hold the output uncompressed image
+    nx - returned X axis size
+    ny - returned Y axis size
+@@ -105,7 +108,7 @@ int stat;
+ 	/* decode the input array */
+ 
+         FFLOCK;  /* decode uses the nextchar global variable */
+-	stat = decode(input, a, na, nx, ny, scale);
++	stat = decode(input, insize, a, na, nx, ny, scale);
+         FFUNLOCK;
+ 
+         *status = stat;
+@@ -125,13 +128,14 @@ int stat;
+   return(*status);
+ }
+ /* ---------------------------------------------------------------------- */
+-int fits_hdecompress64(unsigned char *input, int smooth, LONGLONG *a, int na, int *ny, int *nx, 
++int fits_hdecompress64_insize(unsigned char *input, long insize, int smooth, LONGLONG *a, int na, int *ny, int *nx, 
+                      int *scale, int *status)
+ {
+   /* 
+      decompress the input byte stream using the H-compress algorithm
+   
+    input  - input array of compressed bytes
++   insize - length of input array
+    a - pre-allocated array to hold the output uncompressed image
+    nx - returned X axis size
+    ny - returned Y axis size
+@@ -148,7 +152,7 @@ int fits_hdecompress64(unsigned char *input, int smooth, LONGLONG *a, int na, in
+ 	/* decode the input array */
+ 
+         FFLOCK;  /* decode uses the nextchar global variable */
+-	stat = decode64(input, a, na, nx, ny, scale);
++	stat = decode64(input, insize, a, na, nx, ny, scale);
+         FFUNLOCK;
+ 
+         *status = stat;
+@@ -1042,9 +1046,10 @@ LONGLONG *p, scale64;
+ static char code_magic[2] = { (char)0xDD, (char)0x99 };
+ 
+ /*  ############################################################################  */
+-static int decode(unsigned char *infile, int *a, int na, int *nx, int *ny, int *scale)
++static int decode(unsigned char *infile, long insize, int *a, int na, int *nx, int *ny, int *scale)
+ /*
+-char *infile;				 input file							
++char *infile;				 input file
++long insize;                             length of infile array							
+ int  *a;				 address of output array [nx][ny]
+ int  na;		                 size allocated for output array
+ int  *nx,*ny;				 dimensions of image					
+@@ -1059,11 +1064,19 @@ char tmagic[2];
+ 	/* initialize the byte read position to the beginning of the array */;
+ 	nextchar = 0;
+ 	
++        inputBuffSize = insize;
++        inputBuffErr = 0;
++        
+ 	/*
+ 	 * File starts either with special 2-byte magic code or with
+ 	 * FITS keyword "SIMPLE  ="
+ 	 */
+ 	qread(infile, tmagic, sizeof(tmagic));
++        if (inputBuffErr)
++        {
++           ffpmsg("decode: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 	/*
+ 	 * check for correct magic code value
+ 	 */
+@@ -1075,6 +1088,15 @@ char tmagic[2];
+ 	*ny =readint(infile);				/* y size of image			*/
+ 	*scale=readint(infile);				/* scale factor for digitization	*/
+ 	
++        if (inputBuffErr)
++        {
++           ffpmsg("decode: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
++        if ((*nx) <= 0 || (*ny) <= 0) {
++                ffpmsg("neg or zero nx,ny value during decompression");
++                return(DATA_DECOMPRESSION_ERR);
++        }        
+         if ((*nx) > INT_MAX/(*ny)) {
+                 ffpmsg("numerical overflow during decompression");
+                 return(DATA_DECOMPRESSION_ERR);
+@@ -1089,6 +1111,11 @@ char tmagic[2];
+ 	/* # bits in quadrants	*/
+ 
+ 	qread(infile, (char *) nbitplanes, sizeof(nbitplanes));
++        if (inputBuffErr)
++        {
++           ffpmsg("decode: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 
+ 	stat = dodecode(infile, a, *nx, *ny, nbitplanes);
+ 	/*
+@@ -1098,9 +1125,10 @@ char tmagic[2];
+ 	return(stat);
+ }
+ /*  ############################################################################  */
+-static int decode64(unsigned char *infile, LONGLONG *a, int na, int *nx, int *ny, int *scale)
++static int decode64(unsigned char *infile, long insize, LONGLONG *a, int na, int *nx, int *ny, int *scale)
+ /*
+ char *infile;				 input file							
++long insize;                             length of infile array							
+ LONGLONG  *a;				 address of output array [nx][ny]
+ int  na;                                 size allocated for output array		
+ int  *nx,*ny;				 dimensions of image					
+@@ -1115,11 +1143,19 @@ char tmagic[2];
+ 	/* initialize the byte read position to the beginning of the array */;
+ 	nextchar = 0;
+ 	
++        inputBuffSize = insize;
++        inputBuffErr = 0;
++        
+ 	/*
+ 	 * File starts either with special 2-byte magic code or with
+ 	 * FITS keyword "SIMPLE  ="
+ 	 */
+ 	qread(infile, tmagic, sizeof(tmagic));
++        if (inputBuffErr)
++        {
++           ffpmsg("decode64: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 	/*
+ 	 * check for correct magic code value
+ 	 */
+@@ -1131,6 +1167,15 @@ char tmagic[2];
+ 	*ny =readint(infile);				/* y size of image			*/
+ 	*scale=readint(infile);				/* scale factor for digitization	*/
+ 	
++        if (inputBuffErr)
++        {
++           ffpmsg("decode64: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
++        if ((*nx) <= 0 || (*ny) <= 0) {
++                ffpmsg("neg or zero nx,ny value during decompression");
++                return(DATA_DECOMPRESSION_ERR);
++        }        
+         if ((*nx) > INT_MAX/(*ny)) {
+                 ffpmsg("numerical overflow during decompression");
+                 return(DATA_DECOMPRESSION_ERR);
+@@ -1145,6 +1190,11 @@ char tmagic[2];
+ 	/* # bits in quadrants	*/
+ 
+ 	qread(infile, (char *) nbitplanes, sizeof(nbitplanes));
++        if (inputBuffErr)
++        {
++           ffpmsg("decode64: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 
+ 	stat = dodecode64(infile, a, *nx, *ny, nbitplanes);
+ 	/*
+@@ -1214,6 +1264,11 @@ int i, nel, nx2, ny2, stat;
+ 		ffpmsg("dodecode: bad bit plane values");
+ 		return(DATA_DECOMPRESSION_ERR);
+ 	}
++        if (inputBuffErr)
++        {
++           ffpmsg("dodecode: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 	/*
+ 	 * now get the sign bits
+ 	 * Re-initialize bit input
+@@ -1226,6 +1281,12 @@ int i, nel, nx2, ny2, stat;
+ 			if (input_bit(infile)) a[i] = -a[i];
+ 		}
+ 	}
++        if (inputBuffErr)
++        {
++           ffpmsg("dodecode: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
++
+ 	return(0);
+ }
+ /*  ############################################################################  */
+@@ -1273,6 +1334,11 @@ int i, nel, nx2, ny2, stat;
+ 		ffpmsg("dodecode64: bad bit plane values");
+ 		return(DATA_DECOMPRESSION_ERR);
+ 	}
++        if (inputBuffErr)
++        {
++           ffpmsg("dodecode64: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 	/*
+ 	 * now get the sign bits
+ 	 * Re-initialize bit input
+@@ -1283,6 +1349,11 @@ int i, nel, nx2, ny2, stat;
+ 			if (input_bit(infile) != 0) a[i] = -a[i];
+ 		}
+ 	}
++        if (inputBuffErr)
++        {
++           ffpmsg("dodecode64: attempt to read past end of input buffer");
++           return(DATA_DECOMPRESSION_ERR);
++        }
+ 	return(0);
+ }
+ 
+@@ -1343,12 +1414,24 @@ unsigned char *scratch;
+ 		 * Was bitplane was quadtree-coded or written directly?
+ 		 */
+ 		b = input_nybble(infile);
++                if (inputBuffErr)
++                {
++                   free(scratch);
++                   ffpmsg("qtree_decode: attempt to read past end of input buffer");
++                   return(DATA_DECOMPRESSION_ERR);
++                }
+ 
+ 		if(b == 0) {
+ 			/*
+ 			 * bit map was written directly
+ 			 */
+ 			read_bdirect(infile,a,n,nqx,nqy,scratch,bit);
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
+ 		} else if (b != 0xf) {
+ 			free(scratch);
+ 			ffpmsg("qtree_decode: bad format code");
+@@ -1360,6 +1443,12 @@ unsigned char *scratch;
+ 			 * read first code
+ 			 */
+ 			scratch[0] = input_huffman(infile);
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
+ 			/*
+ 			 * now do log2n expansions, reading codes from file as necessary
+ 			 */
+@@ -1380,6 +1469,13 @@ unsigned char *scratch;
+ 				if (nfy <= c) { ny -= 1; } else { nfy -= c; }
+ 				qtree_expand(infile,scratch,nx,ny,scratch);
+ 			}
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
++                        
+ 			/*
+ 			 * now copy last set of 4-bit codes to bitplane bit of array a
+ 			 */
+@@ -1434,12 +1530,24 @@ unsigned char *scratch;
+ 		 * Was bitplane was quadtree-coded or written directly?
+ 		 */
+ 		b = input_nybble(infile);
++                if (inputBuffErr)
++                {
++                   free(scratch);
++                   ffpmsg("qtree_decode64: attempt to read past end of input buffer");
++                   return(DATA_DECOMPRESSION_ERR);
++                }
+ 
+ 		if(b == 0) {
+ 			/*
+ 			 * bit map was written directly
+ 			 */
+ 			read_bdirect64(infile,a,n,nqx,nqy,scratch,bit);
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode64: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
+ 		} else if (b != 0xf) {
+ 			free(scratch);
+ 			ffpmsg("qtree_decode64: bad format code");
+@@ -1451,6 +1559,12 @@ unsigned char *scratch;
+ 			 * read first code
+ 			 */
+ 			scratch[0] = input_huffman(infile);
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode64: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
+ 			/*
+ 			 * now do log2n expansions, reading codes from file as necessary
+ 			 */
+@@ -1471,6 +1585,13 @@ unsigned char *scratch;
+ 				if (nfy <= c) { ny -= 1; } else { nfy -= c; }
+ 				qtree_expand(infile,scratch,nx,ny,scratch);
+ 			}
++                        if (inputBuffErr)
++                        {
++                           free(scratch);
++                           ffpmsg("qtree_decode64: attempt to read past end of input buffer");
++                           return(DATA_DECOMPRESSION_ERR);
++                        }
++                        
+ 			/*
+ 			 * now copy last set of 4-bit codes to bitplane bit of array a
+ 			 */
+@@ -2436,7 +2557,9 @@ unsigned char b[4];
+ 	 *  in the compressed file, so it doesn't have to be 
+ 	 *  super-efficient
+ 	 */
+-	for (i=0; i<4; i++) qread(infile,(char *) &b[i],1);
++	for (i=0; i<4; i++) {
++           qread(infile,(char *) &b[i],1);
++        }
+ 	a = b[0];
+ 	for (i=1; i<4; i++) a = (a<<8) + b[i];
+ 	return(a);
+@@ -2472,8 +2595,13 @@ static void qread(unsigned char *file, char buffer[], int n)
+      *
+      */
+ 
+-    memcpy(buffer, &file[nextchar], n);
+-    nextchar += n;
++    if (nextchar+n > inputBuffSize)
++       inputBuffErr = 1;
++    else
++    {
++       memcpy(buffer, &file[nextchar], n);
++       nextchar += n;
++    }
+ }
+ 
+ /*  ############################################################################  */
+@@ -2507,7 +2635,11 @@ static void start_inputing_bits(void)
+ static int input_bit(unsigned char *infile)
+ {
+ 	if (bits_to_go == 0) {			/* Read the next byte if no	*/
+-
++                if (nextchar >= inputBuffSize)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		buffer2 = infile[nextchar];
+ 		nextchar++;
+ 		
+@@ -2532,7 +2664,11 @@ static int input_nbits(unsigned char *infile, int n)
+ 		/*
+ 		 * need another byte's worth of bits
+ 		 */
+-
++                if (nextchar >= inputBuffSize)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		buffer2 = (buffer2<<8) | (int) infile[nextchar];
+ 		nextchar++;
+ 		bits_to_go += 8;
+@@ -2555,7 +2691,11 @@ static int input_nybble(unsigned char *infile)
+ 		/*
+ 		 * need another byte's worth of bits
+ 		 */
+-
++                if (nextchar >= inputBuffSize)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		buffer2 = (buffer2<<8) | (int) infile[nextchar];
+ 		nextchar++;
+ 		bits_to_go += 8;
+@@ -2589,6 +2729,11 @@ if (bits_to_go != 8) input_nbits(infile, bits_to_go);
+ 		   already have 2 full nybbles in buffer2, so 
+ 		   backspace the infile array to reuse last char
+ 		*/
++                if (nextchar <= 0)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		nextchar--;
+ 		bits_to_go = 0;
+ 	}
+@@ -2607,6 +2752,11 @@ if (bits_to_go != 8) input_nbits(infile, bits_to_go);
+ 		/*
+ 		 * refill the buffer with next byte
+ 		 */
++                if (nextchar >= inputBuffSize)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		buffer2 = (buffer2<<8) | (int) infile[nextchar];
+ 		nextchar++;
+ 		array[kk]     = (int) ((buffer2>>4) & 15);
+@@ -2620,6 +2770,11 @@ if (bits_to_go != 8) input_nbits(infile, bits_to_go);
+ 		/*
+ 		 * refill the buffer with next byte
+ 		 */
++                if (nextchar >= inputBuffSize)
++                {
++                   inputBuffErr = 1;
++                   return 0;
++                }
+ 		buffer2 = (buffer2<<8) | (int) infile[nextchar];
+ 		nextchar++;
+ 		array[kk]     = (int) ((buffer2>>shift1) & 15);
+@@ -2635,3 +2790,20 @@ if (bits_to_go != 8) input_nbits(infile, bits_to_go);
+ 
+ 	return( (buffer2>>bits_to_go) & 15 ); 
+ }
++
++/* ---------------------------------------------------------------------- */
++/* Public functions of cfitsio 4.6, kept for binary compatibility.        */
++/* The caller does not give the length of the input array, so the reads   */
++/* cannot be checked against it.                                          */
++
++int fits_hdecompress(unsigned char *input, int smooth, int *a, int na, int *ny, int *nx,
++                     int *scale, int *status)
++{
++	return fits_hdecompress_insize(input, LONG_MAX, smooth, a, na, ny, nx, scale, status);
++}
++
++int fits_hdecompress64(unsigned char *input, int smooth, LONGLONG *a, int na, int *ny, int *nx,
++                       int *scale, int *status)
++{
++	return fits_hdecompress64_insize(input, LONG_MAX, smooth, a, na, ny, nx, scale, status);
++}
+diff --git a/fitsio2.h b/fitsio2.h
+index 57aba62..78b4044 100644
+--- a/fitsio2.h
++++ b/fitsio2.h
+@@ -1150,7 +1150,14 @@ int fits_rdecomp_short (unsigned char *c, int clen, unsigned short array[], int
+ int fits_rdecomp_byte (unsigned char *c, int clen, unsigned char array[], int nx,
+              int nblock);
+ int pl_p2li (int *pxsrc, int xs, short *lldst, int npix);
+-int pl_l2pi (short *ll_src, int xs, int *px_dst, int npix);
++int pl_l2pi (short *ll_src, size_t srclen, int xs, int *px_dst, int npix);
++
++/* bounds checked versions of fits_hdecompress and fits_hdecompress64, */
++/* insize is the length of the input array */
++int fits_hdecompress_insize(unsigned char *input, long insize, int smooth,
++       int *a, int na, int *nx, int *ny, int *scale, int *status);
++int fits_hdecompress64_insize(unsigned char *input, long insize, int smooth,
++       LONGLONG *a, int na, int *nx, int *ny, int *scale, int *status);
+ int fits_init_randoms(void);
+ int fits_unset_compression_param( fitsfile *fptr, int *status);
+ int fits_unset_compression_request( fitsfile *fptr, int *status);
+diff --git a/getcol.c b/getcol.c
+index c595e6a..1ed6d79 100644
+--- a/getcol.c
++++ b/getcol.c
+@@ -75,7 +75,14 @@ int ffgpxvll( fitsfile *fptr, /* I - FITS file pointer                       */
+ 
+     /* get the size of the image */
+     ffgidm(fptr, &naxis, status);
+-
++    
++    if (naxis > 9)
++    {
++       ffpmsg("ffgpxv function is currently limited to a maximum 9 dimensions");
++       *status = BAD_DIMEN;
++       return(*status);
++    }
++    
+     ffgiszll(fptr, 9, naxes, status);
+ 
+     if (naxis == 0 || naxes[0] == 0) {
+@@ -305,6 +312,14 @@ int ffgpxfll( fitsfile *fptr, /* I - FITS file pointer                       */
+ 
+     /* get the size of the image */
+     ffgidm(fptr, &naxis, status);
++
++    if (naxis > 9)
++    {
++       ffpmsg("ffgpxf function is currently limited to a maximum 9 dimensions");
++       *status = BAD_DIMEN;
++       return(*status);
++    }
++    
+     ffgiszll(fptr, 9, naxes, status);
+ 
+     /* calculate the position of the first element in the array */
+@@ -426,6 +441,14 @@ int ffgsv(  fitsfile *fptr,   /* I - FITS file pointer                       */
+ 
+     /* get the size of the image */
+     ffgidm(fptr, &naxis, status);
++    
++    if (naxis > 9)
++    {
++       ffpmsg("ffgsv function is currently limited to a maximum 9 dimensions");
++       *status = BAD_DIMEN;
++       return(*status);
++    }
++    
+     ffgisz(fptr, 9, naxes, status);
+ 
+     /* test for the important special case where we are reading the whole image */
+diff --git a/getcols.c b/getcols.c
+index 4e6bee3..4b0f30f 100644
+--- a/getcols.c
++++ b/getcols.c
+@@ -10,6 +10,7 @@
+ /* stddef.h is apparently needed to define size_t */
+ #include <stddef.h>
+ #include <ctype.h>
++#include <limits.h>
+ #include "fitsio2.h"
+ /*--------------------------------------------------------------------------*/
+ int ffgcvs( fitsfile *fptr,   /* I - FITS file pointer                       */
+@@ -79,7 +80,7 @@ int ffgcls( fitsfile *fptr,   /* I - FITS file pointer                       */
+     long ii, jj;
+     tcolumn *colptr;
+     char message[FLEN_ERRMSG], *carray, keyname[FLEN_KEYWORD];
+-    char cform[20], dispfmt[FLEN_VALUE], tmpstr[400], *flgarray, tmpnull[80];
++    char cform[FLEN_VALUE], dispfmt[FLEN_VALUE], tmpstr[400], *flgarray, tmpnull[80];
+     unsigned char byteval;
+     float *earray;
+     double *darray, tscale = 1.0;
+@@ -612,42 +613,37 @@ int ffgcls( fitsfile *fptr,   /* I - FITS file pointer                       */
+     return(*status);
+ }
+ /*--------------------------------------------------------------------------*/
+-int ffgcdw( fitsfile *fptr,   /* I - FITS file pointer                       */
+-            int  colnum,      /* I - number of column (1 = 1st col)      */
+-            int  *width,      /* O - display width                       */
++static int ffgtdw( fitsfile *fptr,   /* I - FITS file pointer                */
++            int  colnum,      /* I - number of column (1 = 1st col)          */
++            int  *width,      /* O - display width from TDISPn, 0 if none    */
+             int  *status)     /* IO - error status                           */
+ /*
+-  Get Column Display Width.
++  Get the display width given by the TDISPn keyword of a column, or 0 if
++  the column has no valid TDISPn keyword.  The keyword search starts from
++  the top of the header, so that the result does not depend on the current
++  header position (e.g., if a header contains more than one TDISPn card,
++  successive calls would otherwise find different cards).
+ */
+ {
+     tcolumn *colptr;
+     char *cptr;
+-    char message[FLEN_ERRMSG], keyname[FLEN_KEYWORD], dispfmt[FLEN_VALUE];
+-    int tcode, hdutype, tstatus, scaled;
+-    double tscale;
++    char keyname[FLEN_KEYWORD], dispfmt[FLEN_VALUE];
++    int tcode, tstatus;
++    long testwidth;
++
++    *width = 0;
+ 
+     if (*status > 0)  /* inherit input status value if > 0 */
+         return(*status);
+ 
+-    if (fptr->HDUposition != (fptr->Fptr)->curhdu)
+-        ffmahd(fptr, (fptr->HDUposition) + 1, NULL, status);
+-
+-    if (colnum < 1 || colnum > (fptr->Fptr)->tfield)
+-    {
+-        snprintf(message, FLEN_ERRMSG,"Specified column number is out of range: %d",
+-                colnum);
+-        ffpmsg(message);
+-        return(*status = BAD_COL_NUM);
+-    }
+-
+     colptr  = (fptr->Fptr)->tableptr;   /* point to first column */
+     colptr += (colnum - 1);     /* offset to correct column structure */
+     tcode = abs(colptr->tdatatype);
+ 
+-    /* use the TDISPn keyword if it exists */
++    ffmaky(fptr, 1, status);    /* search from the top of the header */
++
+     ffkeyn("TDISP", colnum, keyname, status);
+ 
+-    *width = 0;
+     tstatus = 0;
+     if (ffgkys(fptr, keyname, dispfmt, NULL, &tstatus) == 0)
+     {
+@@ -669,11 +665,52 @@ int ffgcdw( fitsfile *fptr,   /* I - FITS file pointer                       */
+             while(!isdigit((int) *cptr) && *cptr != '\0') /* find 1st digit */
+               cptr++;
+ 
+-            *width = atoi(cptr);
+-            if (tcode >= TCOMPLEX)
+-              *width = (2 * (*width)) + 3;
++            testwidth = strtol(cptr, 0, 10);
++            if (testwidth >= INT_MIN && testwidth <= INT_MAX)
++            {
++               *width = (int)testwidth;
++               if (tcode >= TCOMPLEX)
++                 *width = (2 * (*width)) + 3;
++            }
+           }
+     }
++    return(*status);
++}
++/*--------------------------------------------------------------------------*/
++int ffgcdw( fitsfile *fptr,   /* I - FITS file pointer                       */
++            int  colnum,      /* I - number of column (1 = 1st col)      */
++            int  *width,      /* O - display width                       */
++            int  *status)     /* IO - error status                           */
++/*
++  Get Column Display Width.
++*/
++{
++    tcolumn *colptr;
++    char *cptr;
++    char message[FLEN_ERRMSG], keyname[FLEN_KEYWORD], dispfmt[FLEN_VALUE];
++    int tcode, hdutype, tstatus, scaled;
++    double tscale;
++
++    if (*status > 0)  /* inherit input status value if > 0 */
++        return(*status);
++
++    if (fptr->HDUposition != (fptr->Fptr)->curhdu)
++        ffmahd(fptr, (fptr->HDUposition) + 1, NULL, status);
++
++    if (colnum < 1 || colnum > (fptr->Fptr)->tfield)
++    {
++        snprintf(message, FLEN_ERRMSG,"Specified column number is out of range: %d",
++                colnum);
++        ffpmsg(message);
++        return(*status = BAD_COL_NUM);
++    }
++
++    colptr  = (fptr->Fptr)->tableptr;   /* point to first column */
++    colptr += (colnum - 1);     /* offset to correct column structure */
++    tcode = abs(colptr->tdatatype);
++
++    /* use the TDISPn keyword if it exists */
++    ffgtdw(fptr, colnum, width, status);
+ 
+     if (*width == 0)
+     {
+@@ -746,29 +783,69 @@ int ffgcdw( fitsfile *fptr,   /* I - FITS file pointer                       */
+                      *width = 1;
+                   else if (tcode == TSTRING)   /* 'A' */
+                   {
+-		    int typecode;
+-		    long int repeat = 0, rwidth = 0;
+-		    int gstatus = 0;
+-
+-		    /* Deal with possible vector string with repeat / width  by parsing
+-		       the TFORM=rAw keyword */
+-		    if (ffgtcl(fptr, colnum, &typecode, &repeat, &rwidth, &gstatus) == 0 &&
+-			rwidth >= 1 && rwidth < repeat) {
+-		      *width = rwidth;
+-
+-		    } else {
+-		      
+-		      /* Hmmm, we couldn't parse the TFORM keyword by standard, so just do
+-			 simple parsing */
+-		      cptr = dispfmt;
+-		      while(!isdigit((int) *cptr) && *cptr != '\0') 
+-			cptr++;
+-		      
+-		      *width = atoi(cptr);
+-		    }
+-
+-                    if (*width < 1)
+-                         *width = 1;  /* default is at least 1 column */
++                     if (colptr->tdatatype < 0)
++                     {
++                        /* This is a variable-length string.  The length of  */
++                        /* the string in each row is given by its heap       */
++                        /* descriptor, so report the longest string in the   */
++                        /* column (the same scan that ffuptf makes when it   */
++                        /* rewrites TFORMn as '1PA(len)' on closing the HDU).*/
++                        /* A buffer of this width then holds every row that  */
++                        /* ffgcls2 can return.  If the descriptors cannot be */
++                        /* read, fall back to the maximum length in TFORMn.  */
++                        LONGLONG nrows, jj, length, addr, maxlen = 0;
++                        long formwidth = colptr->twidth;
++                        int dstatus = 0;
++
++                        nrows = (fptr->Fptr)->numrows;
++                        for (jj = 1; jj <= nrows; jj++)
++                        {
++                            if (ffgdesll(fptr, colnum, jj, &length, &addr,
++                                         &dstatus) > 0)
++                                break;
++                            if (length > maxlen)
++                                maxlen = length;
++                        }
++
++                        if (dstatus == 0 && maxlen > 0 && maxlen <= INT_MAX)
++                            *width = (int) maxlen;
++                        else if (formwidth > INT_MAX) 
++                        {
++                           snprintf(message, FLEN_ERRMSG,"Bad TFORM value detected for col %d",
++                                   colnum);
++                           ffpmsg(message);
++                           return(*status = BAD_TFORM);
++                           
++                        }
++                        else
++                            *width = (int) formwidth;
++                     }
++                     else
++                     {
++		        int typecode;
++		        long int repeat = 0, rwidth = 0;
++		        int gstatus = 0;
++
++		        /* Use the width of the (unit) string from the column structure,
++		           which supports the TFORM=rAw vector string syntax, rather than
++		           parsing the TFORMn card found in the header */
++		        if (ffgtcl(fptr, colnum, &typecode, &repeat, &rwidth, &gstatus) == 0 &&
++			    rwidth >= 1) {
++		          *width = rwidth;
++
++		        } else {
++
++		          /* Hmmm, we couldn't parse the TFORM keyword by standard, so just do
++			     simple parsing */
++		          cptr = dispfmt;
++		          while(!isdigit((int) *cptr) && *cptr != '\0') 
++			    cptr++;
++
++		          *width = atoi(cptr);
++		        }
++                     }
++                     if (*width < 1)
++                          *width = 1;  /* default is at least 1 column */
+                   }
+             }
+         }
+@@ -795,7 +872,7 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+ {
+     double dtemp;
+     long nullen; 
+-    int tcode, maxelem, hdutype, nulcheck;
++    int tcode, maxelem, hdutype, nulcheck, trailing, dwidth=0, varlen = 0;
+     long twidth, incre;
+     long ii, jj, ntodo;
+     LONGLONG repeat, startpos, elemnum, readptr, tnull, rowlen, rownum, remain, next;
+@@ -837,6 +914,8 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+ 
+     if (tcode == -TSTRING) /* variable length column in a binary table? */
+     {
++      varlen = 1;
++
+       /* only read a single string; ignore value of firstelem */
+ 
+       if (ffgcprll( fptr, colnum, firstrow, 1, 1, 0, &scale, &zero,
+@@ -867,6 +946,24 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+     }
+     else
+         return(*status = NOT_ASCII_COL);
++    
++    /* If TDISP keyword exists, dwidth may be different than twidth */
++    if (varlen)
++    {
++        /* Variable length string: twidth is the length of this row's     */
++        /* string, from its heap descriptor, so limit the returned string */
++        /* only to the display width if a TDISPn keyword exists.  (ffgcdw */
++        /* is not used here because it would scan every row's descriptor  */
++        /* on each call.)                                                 */
++        ffgtdw(fptr, colnum, &dwidth, status);
++        if (dwidth == 0)
++            dwidth = (int) twidth;
++    }
++    else
++        ffgcdw(fptr, colnum, &dwidth, status);
++
++    if (dwidth > twidth)
++       dwidth = twidth;
+ 
+     nullen = strlen(snull);   /* length of the undefined pixel string */
+     if (nullen == 0)
+@@ -908,6 +1005,16 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+       readptr = startpos + ((LONGLONG)rownum * rowlen) + (elemnum * incre);
+       ffmbyt(fptr, readptr, REPORT_EOF, status);  /* move to read position */
+ 
++      if (twidth < 1 || ntodo < 1 ||
++          (size_t) ntodo > sizeof(cbuff) / (size_t) twidth)
++      {
++         snprintf(message, FLEN_ERRMSG,
++                "Out-of-bounds string read: %ld strings of width %ld (ffgcls2)",
++                ntodo, twidth);
++         ffpmsg(message);
++         return(*status = READ_ERROR);
++      }
++
+       /* read the array of strings from the FITS file into the buffer */
+ 
+       if (incre == twidth)
+@@ -922,18 +1029,36 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+ 
+       for (ii = (long) (next + ntodo - 1); ii >= next; ii--)
+       {
+-         arrayptr = array[ii] + twidth - 1;
+-
+-         for (jj = twidth - 1; jj > 0; jj--)  /* ignore trailing blanks */
++         arrayptr = array[ii] + dwidth - 1;
++         /* Don't start copying to output array till in range of
++            dwidth (which may differ from twidth due to TDISP setting).
++            And don't copy trailing blanks. */
++         jj = twidth - 1;
++         trailing=1;
++         while (jj >= dwidth)
+          {
+-            if (*buffer == ' ')
++           if (*buffer != ' ')
++              trailing=0;
++           buffer--;
++           jj--;
++         }
++         if (trailing)
++         {
++            /* In range of dwidth now, but so far have only seen 
++               trailing blanks */
++            while (jj > 0)
+             {
+-              buffer--;
+-              arrayptr--;
++               if (*buffer == ' ')
++               {
++                  buffer--;
++                  arrayptr--;
++                  jj--;
++               }
++               else
++                  break;
+             }
+-            else
+-              break;
+-         }
++         }   
++                     
+          *(arrayptr + 1) = 0;  /* write the string terminator */
+          
+          for (; jj >= 0; jj--)    /* copy the string itself */
+@@ -989,4 +1114,3 @@ int ffgcls2 ( fitsfile *fptr,   /* I - FITS file pointer                       *
+ 
+     return(*status);
+ }
+-
+diff --git a/group.c b/group.c
+index 239573b..8f3c36d 100644
+--- a/group.c
++++ b/group.c
+@@ -1781,6 +1781,13 @@ int ffgtam(fitsfile *gfptr,   /* FITS file pointer to grouping table HDU     */
+ 		  *status = fits_read_key_longstr(mfptr,keyword,&tgrplc,card,
+ 						  status);
+ 		  if (0 == *status) {
++                    if (strlen(tgrplc) > FLEN_FILENAME-1)
++                    {
++                       ffpmsg("GRPLCn string is too long (ffgtam)");
++                       *status = URL_PARSE_ERROR;
++                       free(tgrplc);
++                       continue;
++                    }
+ 		    strcpy(grplc,tgrplc);
+ 		    free(tgrplc);
+ 		  }
+@@ -3248,8 +3255,19 @@ int ffgmrm(fitsfile *gfptr,  /* FITS file pointer to group table             */
+ 		      *status = fits_read_key_longstr(mfptr,keyword,&tgrplc,
+ 						      card, status);
+ 		      if (0 == *status) {
+-			strcpy(grplc,tgrplc);
+-			free(tgrplc);
++                        if (strlen(tgrplc) > FLEN_FILENAME-1)
++                        {
++                           snprintf(card,FLEN_CARD,"GRPLC%d keyword string is too long (ffgmrm)",index);
++                           ffpmsg(card);
++                           *status = URL_PARSE_ERROR;
++                           free(tgrplc);
++                           continue;
++                        }
++                        else
++                        {
++			   strcpy(grplc,tgrplc);
++			   free(tgrplc);
++                        }
+ 		      }
+ 		      		      
+ 		      if(*status == KEY_NO_EXIST)
+diff --git a/imcompress.c b/imcompress.c
+index b251d48..e1b70d6 100644
+--- a/imcompress.c
++++ b/imcompress.c
+@@ -1476,6 +1476,15 @@ int imcomp_calc_max_elem (int comptype, int nx, int zbitpix, int blocksize)
+         else
+             return( (int) (nx * 4.4 + 26));   /* will be compressing 32-bit int array */
+     }
++    else if (comptype == PLIO_1)
++    {
++        /* pl_p2li writes a 7-word header, then in the worst case 3 short
++           words per pixel (a 2-word "set high value" for a jump > 4095,
++           plus a 1-word run).  This happens when adjacent nonzero pixels
++           alternate by more than 4095, e.g. 1, 5000, 1, 5000, ...       */
++
++        return((int) ((3 * (size_t) nx + 7) * sizeof(short)));
++    }
+     else
+         return(nx * sizeof(int));
+ }
+@@ -3656,6 +3665,12 @@ int fits_write_compressed_img(fitsfile *fptr,   /* I - FITS file pointer     */
+         }
+ 
+         tilesize[ii] = (fptr->Fptr)->tilesize[ii];
++        if (tilesize[ii] < 1)
++        {
++            ffpmsg("invalid tile size <= 0 (fits_write_compressed_img)");
++            free(buffer);
++            return(*status = DATA_COMPRESSION_ERR);
++        }        
+         tiledim[ii] = (naxis[ii] - 1) / tilesize[ii] + 1;
+         ftile[ii]   = (fpixel[ii] - 1)   / tilesize[ii] + 1;
+         ltile[ii]   = minvalue((lpixel[ii] - 1) / tilesize[ii] + 1, 
+@@ -4527,7 +4542,7 @@ int fits_read_compressed_img(fitsfile *fptr,   /* I - FITS file pointer      */
+ 
+     if (buffer == NULL)
+     {
+-	    ffpmsg("Out of memory (fits_read_compress_img)");
++	    ffpmsg("Out of memory (fits_read_compressed_img)");
+ 	    return (*status = MEMORY_ALLOCATION);
+     }
+ 	
+@@ -4538,7 +4553,7 @@ int fits_read_compressed_img(fitsfile *fptr,   /* I - FITS file pointer      */
+ 
+         if (bnullarray == NULL)
+         {
+-	    ffpmsg("Out of memory (fits_read_compress_img)");
++	    ffpmsg("Out of memory (fits_read_compressed_img)");
+             free(buffer);
+ 	    return (*status = MEMORY_ALLOCATION);
+         }
+@@ -4587,6 +4602,14 @@ int fits_read_compressed_img(fitsfile *fptr,   /* I - FITS file pointer      */
+         }
+ 
+         tilesize[ii] = (fptr->Fptr)->tilesize[ii];
++        if (tilesize[ii] < 1)
++        {
++            ffpmsg("invalid tile size <= 0 (fits_read_compressed_img)");
++            if (nullcheck == 2)
++                free(bnullarray);
++            free(buffer);
++            return(*status = DATA_DECOMPRESSION_ERR);
++        }        
+         tiledim[ii] = (naxis[ii] - 1) / tilesize[ii] + 1;
+         ftile[ii]   = (fpixel[ii] - 1)   / tilesize[ii] + 1;
+         ltile[ii]   = minvalue((lpixel[ii] - 1) / tilesize[ii] + 1, 
+@@ -4723,7 +4746,7 @@ int fits_read_write_compressed_img(fitsfile *fptr,   /* I - FITS file pointer
+ 
+     if (!fits_is_compressed_image(fptr, status) )
+     {
+-        ffpmsg("CHDU is not a compressed image (fits_read_compressed_img)");
++        ffpmsg("CHDU is not a compressed image (fits_read_write_compressed_img)");
+         return(*status = DATA_DECOMPRESSION_ERR);
+     }
+ 
+@@ -4822,7 +4845,7 @@ int fits_read_write_compressed_img(fitsfile *fptr,   /* I - FITS file pointer
+ 
+     if (buffer == NULL)
+     {
+-	    ffpmsg("Out of memory (fits_read_compress_img)");
++	    ffpmsg("Out of memory (fits_read_write_compressed_img)");
+ 	    return (*status = MEMORY_ALLOCATION);
+     }
+ 
+@@ -4865,6 +4888,12 @@ int fits_read_write_compressed_img(fitsfile *fptr,   /* I - FITS file pointer
+         }
+ 
+         tilesize[ii] = (fptr->Fptr)->tilesize[ii];
++        if (tilesize[ii] < 1)
++        {
++            ffpmsg("invalid tile size <= 0 (fits_read_write_compressed_img)");
++            free(buffer);
++            return(*status = DATA_DECOMPRESSION_ERR);
++        }        
+         tiledim[ii] = (naxis[ii] - 1) / tilesize[ii] + 1;
+         ftile[ii]   = (fpixel[ii] - 1)   / tilesize[ii] + 1;
+         ltile[ii]   = minvalue((lpixel[ii] - 1) / tilesize[ii] + 1, 
+@@ -5358,6 +5387,18 @@ int imcomp_get_compressed_image_par(fitsfile *infptr, int *status)
+ 	/* by default start with 1st element of random sequence */
+         (infptr->Fptr)->dither_seed = 1;  
+     } else {
++        /* A value of zero or below is not an error at this point: it is the */
++        /* placeholder that imcomp_init_table writes while a compressed image */
++        /* is being created (0 = take the seed from the system clock, negative */
++        /* = from the checksum of the first tile).  The real seed, in the range */
++        /* 1 to N_RANDOM, replaces it when the first tile is compressed.  The */
++        /* lower limit is enforced in imcomp_decompress_tile, where the seed */
++        /* is used to index the table of random numbers. */
++        if (doffset > N_RANDOM)
++        {
++           ffpmsg("invalid ZDITHER0 value in file");
++           return (*status = DATA_DECOMPRESSION_ERR);
++        }
+         (infptr->Fptr)->dither_seed = doffset;
+     }
+ 
+@@ -5405,9 +5446,9 @@ int imcomp_get_compressed_image_par(fitsfile *infptr, int *status)
+         tstatus = 0;
+ 	ffgky (infptr, TLONG, keyword, &(infptr->Fptr)->tilesize[ii], NULL, 
+                &tstatus);
+-        if ((infptr->Fptr)->tilesize[ii] == 0)
++        if ((infptr->Fptr)->tilesize[ii] <= 0)
+         {
+-           ffpmsg("invalid ZTILE value = 0 in compressed image");
++           ffpmsg("invalid ZTILE value <= 0 in compressed image");
+            return (*status = DATA_DECOMPRESSION_ERR);
+         }
+         
+@@ -5418,7 +5459,7 @@ int imcomp_get_compressed_image_par(fitsfile *infptr, int *status)
+         }
+         rowFactor = ((infptr->Fptr)->znaxis[ii] - 1) / 
+                   (infptr->Fptr)->tilesize[ii]+ 1;
+-        if (expect_nrows > LONG_MAX/rowFactor)
++        if (rowFactor == 0 || expect_nrows > LONG_MAX/rowFactor)
+         {
+            ffpmsg("numerical overflow in imcomp_get_compressed_image_par");
+            return(*status = DATA_DECOMPRESSION_ERR);          
+@@ -6364,11 +6405,11 @@ int imcomp_decompress_tile (fitsfile *infptr,
+         smooth = (infptr->Fptr)->hcomp_smooth;
+ 
+         if ( ((infptr->Fptr)->zbitpix == BYTE_IMG || (infptr->Fptr)->zbitpix == SHORT_IMG)) {
+-            *status = fits_hdecompress(cbuf, smooth, idata, tilelen, &nx, &ny,
++            *status = fits_hdecompress_insize(cbuf, nelemll, smooth, idata, tilelen, &nx, &ny,
+ 	        &scale, status);
+         } else {  /* zbitpix = LONG_IMG (32) */
+             /* idata must have been allocated twice as large for this to work */
+-            *status = fits_hdecompress64(cbuf, smooth, (LONGLONG *) idata, tilelen, &nx, &ny,
++            *status = fits_hdecompress64_insize(cbuf, nelemll, smooth, (LONGLONG *) idata, tilelen, &nx, &ny,
+ 	        &scale, status);
+         }       
+ 
+@@ -6376,8 +6417,13 @@ int imcomp_decompress_tile (fitsfile *infptr,
+ 
+     /* ************************************************************* */
+     } else if ((infptr->Fptr)->compress_type == PLIO_1) {
+-
+-        pl_l2pi ((short *) cbuf, 1, idata, tilelen);  /* uncompress the data */
++        /* uncompress the data */
++        if (pl_l2pi ((short *) cbuf, (size_t)nelemll, 1, idata, tilelen) < 0) {
++           ffpmsg("error: out-of-bounds memory access attempt (imcomp_decompress_tile)");
++           free(idata);
++           free(cbuf);
++           return (*status = DATA_DECOMPRESSION_ERR);
++        } 
+         tiledatatype = TINT;
+ 
+     /* ************************************************************* */
+@@ -6474,6 +6520,20 @@ int imcomp_decompress_tile (fitsfile *infptr,
+             return (*status);
+     }
+ 
++    /* The unquantize routines below index the table of N_RANDOM random */
++    /* numbers with the dithering seed, so a seed outside of the range */
++    /* 1 to N_RANDOM (a corrupt ZDITHER0 keyword) must not get that far. */
++    if ((datatype == TFLOAT || datatype == TDOUBLE) &&
++        (infptr->Fptr)->quantize_level != NO_QUANTIZE &&
++        ((infptr->Fptr)->quantize_method == SUBTRACTIVE_DITHER_1 ||
++         (infptr->Fptr)->quantize_method == SUBTRACTIVE_DITHER_2) &&
++        ((infptr->Fptr)->dither_seed < 1 || (infptr->Fptr)->dither_seed > N_RANDOM))
++    {
++        ffpmsg("invalid ZDITHER0 value in file");
++        free(idata);
++        return (*status = DATA_DECOMPRESSION_ERR);
++    }
++
+     /* ************************************************************* */
+     /* copy the uncompressed tile data to the output buffer, doing */
+     /* null checking, datatype conversion and linear scaling, if necessary */
+diff --git a/iraffits.c b/iraffits.c
+index e67e9b7..9ea9d0e 100644
+--- a/iraffits.c
++++ b/iraffits.c
+@@ -49,6 +49,7 @@
+ #include <stdlib.h>
+ #include <stddef.h>  /* stddef.h is apparently needed to define size_t */
+ #include <string.h>
++#include <limits.h>
+ 
+ #define FILE_NOT_OPENED 104
+ 
+@@ -347,7 +348,7 @@ static int irafrdimage (
+ {
+     FILE *fd;
+     char *bang;
+-    int nax = 1, naxis1 = 1, naxis2 = 1, naxis3 = 1, naxis4 = 1, npaxis1 = 1, npaxis2;
++    int nax = 1, naxis1 = 1, naxis2 = 1, naxis3 = 1, naxis4 = 1, npaxis1 = 1, npaxis2, overflowErr=0;
+     int bitpix, bytepix, i;
+     char *fitsheader, *image;
+     int nbr, nbimage, nbaxis, nbl, nbdiff;
+@@ -427,7 +428,43 @@ static int irafrdimage (
+     else
+ 	bytepix = bitpix / 8;
+ 
+-    nbimage = naxis1 * naxis2 * naxis3 * naxis4 * bytepix;
++    if (naxis1 < 0 || naxis2 < 0 || naxis3 < 0 || naxis4 < 0)
++    {
++       ffpmsg("IRAFRIMAGE: Negative val not allowed for image dimension");
++       fclose (fd);
++       return (*status = FILE_NOT_OPENED);
++    }
++    /* perform naxis1 * naxis2 * naxis3 * naxis4 * bytepix while
++       checking for overflow */
++    nbimage = naxis1;
++    if (naxis2 && nbimage > INT_MAX/naxis2)
++       overflowErr=1;
++    else
++    {
++       nbimage *= naxis2;
++       if (naxis3 && nbimage > INT_MAX/naxis3)
++          overflowErr=1;
++       else
++       {
++          nbimage *= naxis3;
++          if (naxis4 && nbimage > INT_MAX/naxis4)
++             overflowErr=1;
++          else
++          {
++             nbimage *= naxis4;
++             if (bytepix && nbimage > INT_MAX/bytepix)
++                overflowErr=1;
++             else
++                nbimage *= bytepix;
++          }
++       }
++    }
++    if (overflowErr)
++    {
++       ffpmsg("IRAFRIMAGE: Integer overflow while calculating dimensions");
++       fclose (fd);
++       return (*status = FILE_NOT_OPENED);
++    }
+     
+     newfilesize = *filesize + nbimage;  /* header + data */
+     newfilesize = (((newfilesize - 1) / 2880 ) + 1 ) * 2880;
+@@ -463,6 +500,12 @@ static int irafrdimage (
+ 	nbr = 0;
+ 	if (naxis2 == 1 && naxis3 > 1)
+ 	    naxis2 = naxis3;
++            
++        if ((double)naxis2*nbaxis > nbimage) {
++           ffpmsg("IRAFRIMAGE: image dimension and image size mismatch.");
++	   fclose (fd);
++	   return (*status = FILE_NOT_OPENED);
++        }    
+ 	for (i = 0; i < naxis2; i++) {
+ 	    nbl = fread (linebuff, 1, nbaxis, fd);
+ 	    nbr = nbr + nbl;
+@@ -567,7 +610,7 @@ static int iraftofits (
+     char *pixname, *newpixname, *bang, *chead;
+     char *fitsheader;
+     int nblock, nlines;
+-    char *fhead, *fhead1, *fp, endline[81];
++    char *fhead, *fhead1, *fheadLimit, *fp, endline[81];
+     char irafchar;
+     char fitsline[81];
+     int pixtype;
+@@ -622,7 +665,11 @@ static int iraftofits (
+         ffpmsg(hdrname);
+ 	return (*status = FILE_NOT_OPENED);
+ 	}
+-
++    /* This is the highest position from which a card created from the user
++        portion of the IRAF header may be entered.  The subtraction of 80
++        is to leave room for the END card. */
++    fheadLimit = fitsheader + (*nbfits/2880)*2880 - 80;
++    
+     fhead = fitsheader;
+     *buffptr = fitsheader;
+     (void)strncpy (fitsheader, endline, 80);
+@@ -781,6 +828,15 @@ static int iraftofits (
+ 
+     /* Save image offset from star of pixel file */
+     pixoff = irafgeti4 (irafheader, impixoff);
++    /* pixoff must not be < 6 at this stage.  Otherwise later in the
++     irafrdimage function, a value of (pixoff -1)*2 < 10 is used to
++     allocate a string passed to pix_version that is expected to be
++     at least 10 bytes.  */
++    if (pixoff < 6 || pixoff > INT_MAX/2) {
++       ffpmsg("IRAF header has invalid pixel offset");
++       ffpmsg(hdrname);
++       return (*status = FILE_NOT_OPENED);
++    }
+     pixoff = (pixoff - 1) * 2;
+     hputi4 (fitsheader, "PIXOFF", pixoff);
+     hputcom (fitsheader,"PIXOFF", "IRAF .pix pixel offset (Do not change!)");
+@@ -812,6 +868,11 @@ static int iraftofits (
+ 	    if (irafchar == 0)
+ 		break;
+ 	    else if (irafchar == 10) {
++                if (fhead >= fheadLimit)
++                {
++                   ffpmsg("IRAF user area truncated: too many header lines.");
++                   break;
++                }
+ 		(void)strncpy (fhead, fitsline, 80);
+ 		/* fprintf (stderr,"%80s\n",fitsline); */
+ 		if (strncmp (fitsline, "OBJECT ", 7) != 0) {
+@@ -824,14 +885,19 @@ static int iraftofits (
+ 	    else {
+ 		if (j > 80) {
+ 		    if (strncmp (fitsline, "OBJECT ", 7) != 0) {
++                        if (fhead >= fheadLimit)
++                        {
++                           ffpmsg("IRAF user area truncated: too many header lines.");
++                           break;
++                        }
+ 			(void)strncpy (fhead, fitsline, 80);
+ 			/* fprintf (stderr,"%80s\n",fitsline); */
+-			j = 9;
+ 			fhead = fhead + 80;
+-			}
++		    }
+ 		    for (k = 0; k < 80; k++)
+ 			fitsline[k] = ' ';
+-		    }
++		    j = 9;
++		}
+ 		if (irafchar > 32 && irafchar < 127)
+ 		    fitsline[j] = irafchar;
+ 		j++;
+@@ -854,6 +920,11 @@ static int iraftofits (
+ 		break;
+ 	    else if (irafchar == 10) {
+ 		if (strncmp (fitsline, "OBJECT ", 7) != 0) {
++                    if (fhead >= fheadLimit)
++                    {
++                       ffpmsg("IRAF user area truncated: too many header lines.");
++                       break;
++                    }
+ 		    (void)strncpy (fhead, fitsline, 80);
+ 		    fhead = fhead + 80;
+ 		    }
+@@ -865,14 +936,19 @@ static int iraftofits (
+ 	    else {
+ 		if (j > 80) {
+ 		    if (strncmp (fitsline, "OBJECT ", 7) != 0) {
++                        if (fhead >= fheadLimit)
++                        {
++                           ffpmsg("IRAF user area truncated: too many header lines.");
++                           break;
++                        }
+ 			(void)strncpy (fhead, fitsline, 80);
+-			j = 9;
+ 			fhead = fhead + 80;
+-			}
++		    }
+ 		    /* fprintf (stderr,"%80s\n",fitsline); */
+ 		    for (k = 0; k < 80; k++)
+ 			fitsline[k] = ' ';
+-		    }
++		    j = 9;
++		}
+ 		if (irafchar > 32 && irafchar < 127)
+ 		    fitsline[j] = irafchar;
+ 		j++;
+@@ -940,10 +1016,14 @@ static int getirafpixname (
+ 	  }
+ 	}
+ 	
+-    if ((bang = strchr (pixname, '!')) != NULL )
+-	strcpy(pixfilename,bang+1);
+-    else
+-	strcpy(pixfilename,pixname);
++    if ((bang = strchr (pixname, '!')) != NULL ) {
++	strncpy(pixfilename,bang+1,SZ_IM2PIXFILE);
++        pixfilename[SZ_IM2PIXFILE]=0;
++    }
++    else {
++	strncpy(pixfilename,pixname,SZ_IM2PIXFILE);
++        pixfilename[SZ_IM2PIXFILE]=0;
++    }
+ 
+     free (pixname);
+ 
+@@ -1013,9 +1093,12 @@ const char	*hdrname)	/* IRAF image header file pathname */
+ 	/* load entire header name string into name buffer */
+ 	(void)strncpy (newpixname, hdrname, SZ_IM2PIXFILE);
+ 	len = strlen (newpixname);
+-	newpixname[len-3] = 'p';
+-	newpixname[len-2] = 'i';
+-	newpixname[len-1] = 'x';
++        if (len >= 3)
++	   newpixname[len-3] = 'p';
++        if (len >= 2)
++	   newpixname[len-2] = 'i';
++        if (len >= 1)
++	   newpixname[len-1] = 'x';
+ 	}
+ 
+     return (newpixname);
+diff --git a/pliocomp.c b/pliocomp.c
+index 47a6369..c322dfd 100644
+--- a/pliocomp.c
++++ b/pliocomp.c
+@@ -6,7 +6,7 @@
+    compression technique is used in IRAF.
+ */
+ int pl_p2li (int *pxsrc, int xs, short *lldst, int npix);
+-int pl_l2pi (short *ll_src, int xs, int *px_dst, int npix);
++int pl_l2pi (short *ll_src, size_t srclen, int xs, int *px_dst, int npix);
+ 
+ 
+ /*
+@@ -180,8 +180,9 @@ L100:
+  * Translated from the SPP version using xc -f, f2c.  8Sep99 DCT.
+  */
+ 
+-int pl_l2pi (short *ll_src, int xs, int *px_dst, int npix)
++int pl_l2pi (short *ll_src, size_t srclen, int xs, int *px_dst, int npix)
+ /* short *ll_src;                   encoded line list */
++/* size_t srclen;                   length of encoded line list */
+ /* int xs;                          starting index in ll_src */
+ /* int *px_dst;                    output pixel array */
+ /* int npix;                       number of pixels to convert */
+@@ -198,6 +199,9 @@ int pl_l2pi (short *ll_src, int xs, int *px_dst, int npix)
+     --px_dst;
+     --ll_src;
+ 
++    if (srclen < 3)
++       return -1;
++       
+     /* Function Body */
+     if (! (ll_src[3] > 0)) {
+         goto L110;
+@@ -206,6 +210,8 @@ int pl_l2pi (short *ll_src, int xs, int *px_dst, int npix)
+     llfirt = 4;
+     goto L111;
+ L110:
++    if (srclen < 5)
++       return -1;
+     lllen = (ll_src[5] << 15) + ll_src[4];
+     llfirt = ll_src[2] + 1;
+ L111:
+@@ -228,6 +234,10 @@ L120:
+         skipwd = 0;
+         goto L130;
+ L140:
++        if (ip < 1 || (size_t)ip > srclen) {
++           ret_val = -1;
++           goto L100;
++        }
+         opcode = ll_src[ip] / 4096;
+         data = ll_src[ip] & 4095;
+         sw0001 = opcode;
+@@ -269,6 +279,10 @@ L170:
+         x1 = x2 + 1;
+         goto L151;
+ L220:
++        if (((size_t)ip+1) > srclen) {
++           ret_val = -1;
++           goto L100;
++        }
+         pv = (ll_src[ip + 1] << 12) + data;
+         skipwd = 1;
+         goto L151;
+diff --git a/ricecomp.c b/ricecomp.c
+index e2bc2c6..d8b0416 100644
+--- a/ricecomp.c
++++ b/ricecomp.c
+@@ -30,6 +30,7 @@
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <limits.h>
+ 
+ /*
+  * nonzero_count is lookup table giving number of bits in 8-bit values not including
+@@ -75,6 +76,15 @@ static void start_outputing_bits(Buffer *buffer);
+ static int done_outputing_bits(Buffer *buffer);
+ static int output_nbits(Buffer *buffer, int bits, int n);
+ 
++static inline unsigned int safe_read_byte(unsigned char **c, unsigned char *cend)
++{
++   if (*c >= cend) {
++      ffpmsg("decompression error: buffer overrun");
++      return UINT_MAX;
++   }
++      return *(*c)++;
++}
++
+ /*  only used for diagnoistics
+ static int case1, case2, case3;
+ int fits_get_case(int *c1, int*c2, int*c3) {
+@@ -875,7 +885,7 @@ int fits_rdecomp (unsigned char *c,		/* input buffer			*/
+ int i, k, imax;
+ int nbits, nzero, fs;
+ unsigned char *cend, bytevalue;
+-unsigned int b, diff, lastpix;
++unsigned int b, btst, diff, lastpix;
+ int fsmax, fsbits, bbits;
+ extern const int nonzero_count[];
+ 
+@@ -946,13 +956,17 @@ extern const int nonzero_count[];
+     c += 4;  
+     cend = c + clen - 4;
+ 
+-    b = *c++;		    /* bit buffer			*/
++    b = safe_read_byte(&c, cend); /* bit buffer    */
++    if (b == UINT_MAX)
++       return 1;
+     nbits = 8;		    /* number of bits remaining in b	*/
+     for (i = 0; i<nx; ) {
+ 	/* get the FS value from first fsbits */
+ 	nbits -= fsbits;
+ 	while (nbits < 0) {
+-	    b = (b<<8) | (*c++);
++            btst = safe_read_byte(&c, cend);
++            if (btst == UINT_MAX)  return 1;
++	    b = (b<<8) | btst;
+ 	    nbits += 8;
+ 	}
+ 	fs = (b >> nbits) - 1;
+@@ -970,11 +984,13 @@ extern const int nonzero_count[];
+ 		k = bbits - nbits;
+ 		diff = b<<k;
+ 		for (k -= 8; k >= 0; k -= 8) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b<<k;
+ 		}
+ 		if (nbits>0) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b>>(-k);
+ 		    b &= (1<<nbits)-1;
+ 		} else {
+@@ -1000,7 +1016,8 @@ extern const int nonzero_count[];
+ 		/* count number of leading zeros */
+ 		while (b == 0) {
+ 		    nbits += 8;
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		}
+ 		nzero = nbits - nonzero_count[b];
+ 		nbits -= nzero+1;
+@@ -1009,7 +1026,9 @@ extern const int nonzero_count[];
+ 		/* get the FS trailing bits */
+ 		nbits -= fs;
+ 		while (nbits < 0) {
+-		    b = (b<<8) | (*c++);
++                    btst = safe_read_byte(&c, cend);
++                    if (btst == UINT_MAX)  return 1;
++		    b = (b<<8) | btst;
+ 		    nbits += 8;
+ 		}
+ 		diff = (nzero<<fs) | (b>>nbits);
+@@ -1049,7 +1068,7 @@ int i, imax;
+ int k;
+ int nbits, nzero, fs;
+ unsigned char *cend, bytevalue;
+-unsigned int b, diff, lastpix;
++unsigned int b, btst, diff, lastpix;
+ int fsmax, fsbits, bbits;
+ extern const int nonzero_count[];
+ 
+@@ -1103,6 +1122,11 @@ extern const int nonzero_count[];
+     /* first 2 bytes of input buffer contain the value of the first */
+     /* 2 byte integer value, without any encoding */
+     
++    if (clen < 2)
++    {
++       ffpmsg("decompression error: input buffer not properly allocated");
++       return 1;
++    }
+     lastpix = 0;
+     bytevalue = c[0];
+     lastpix = lastpix | (bytevalue<<8);
+@@ -1112,13 +1136,17 @@ extern const int nonzero_count[];
+     c += 2;  
+     cend = c + clen - 2;
+ 
+-    b = *c++;		    /* bit buffer			*/
++    b = safe_read_byte(&c, cend);  /* bit buffer  */
++    if (b == UINT_MAX)
++       return 1;
+     nbits = 8;		    /* number of bits remaining in b	*/
+     for (i = 0; i<nx; ) {
+ 	/* get the FS value from first fsbits */
+ 	nbits -= fsbits;
+ 	while (nbits < 0) {
+-	    b = (b<<8) | (*c++);
++            btst = safe_read_byte(&c, cend);
++            if (btst == UINT_MAX)  return 1;
++	    b = (b<<8) | btst;
+ 	    nbits += 8;
+ 	}
+ 	fs = (b >> nbits) - 1;
+@@ -1136,11 +1164,13 @@ extern const int nonzero_count[];
+ 		k = bbits - nbits;
+ 		diff = b<<k;
+ 		for (k -= 8; k >= 0; k -= 8) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b<<k;
+ 		}
+ 		if (nbits>0) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b>>(-k);
+ 		    b &= (1<<nbits)-1;
+ 		} else {
+@@ -1167,7 +1197,8 @@ extern const int nonzero_count[];
+ 		/* count number of leading zeros */
+ 		while (b == 0) {
+ 		    nbits += 8;
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		}
+ 		nzero = nbits - nonzero_count[b];
+ 		nbits -= nzero+1;
+@@ -1176,7 +1207,9 @@ extern const int nonzero_count[];
+ 		/* get the FS trailing bits */
+ 		nbits -= fs;
+ 		while (nbits < 0) {
+-		    b = (b<<8) | (*c++);
++                    btst = safe_read_byte(&c, cend);
++                    if (btst == UINT_MAX)  return 1;
++		    b = (b<<8) | btst;
+ 		    nbits += 8;
+ 		}
+ 		diff = (nzero<<fs) | (b>>nbits);
+@@ -1216,7 +1249,7 @@ int i, imax;
+ int k;
+ int nbits, nzero, fs;
+ unsigned char *cend;
+-unsigned int b, diff, lastpix;
++unsigned int b, btst, diff, lastpix;
+ int fsmax, fsbits, bbits;
+ extern const int nonzero_count[];
+ 
+@@ -1270,17 +1303,26 @@ extern const int nonzero_count[];
+     /* first byte of input buffer contain the value of the first */
+     /* byte integer value, without any encoding */
+     
++    if (clen < 1)
++    {
++       ffpmsg("decompression error: input buffer not properly allocated");
++       return 1;
++    }
+     lastpix = c[0];
+     c += 1;  
+     cend = c + clen - 1;
+ 
+-    b = *c++;		    /* bit buffer			*/
++    b = safe_read_byte(&c, cend); /* bit buffer    */
++    if (b == UINT_MAX)
++       return 1;
+     nbits = 8;		    /* number of bits remaining in b	*/
+     for (i = 0; i<nx; ) {
+ 	/* get the FS value from first fsbits */
+ 	nbits -= fsbits;
+ 	while (nbits < 0) {
+-	    b = (b<<8) | (*c++);
++            btst = safe_read_byte(&c, cend);
++            if (btst == UINT_MAX)  return 1;
++	    b = (b<<8) | btst;
+ 	    nbits += 8;
+ 	}
+ 	fs = (b >> nbits) - 1;
+@@ -1298,11 +1340,13 @@ extern const int nonzero_count[];
+ 		k = bbits - nbits;
+ 		diff = b<<k;
+ 		for (k -= 8; k >= 0; k -= 8) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b<<k;
+ 		}
+ 		if (nbits>0) {
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		    diff |= b>>(-k);
+ 		    b &= (1<<nbits)-1;
+ 		} else {
+@@ -1329,7 +1373,8 @@ extern const int nonzero_count[];
+ 		/* count number of leading zeros */
+ 		while (b == 0) {
+ 		    nbits += 8;
+-		    b = *c++;
++		    b = safe_read_byte(&c, cend);
++                    if (b == UINT_MAX) return 1;
+ 		}
+ 		nzero = nbits - nonzero_count[b];
+ 		nbits -= nzero+1;
+@@ -1338,7 +1383,9 @@ extern const int nonzero_count[];
+ 		/* get the FS trailing bits */
+ 		nbits -= fs;
+ 		while (nbits < 0) {
+-		    b = (b<<8) | (*c++);
++                    btst = safe_read_byte(&c, cend);
++                    if (btst == UINT_MAX)  return 1;
++		    b = (b<<8) | btst;
+ 		    nbits += 8;
+ 		}
+ 		diff = (nzero<<fs) | (b>>nbits);
+diff --git a/utilities/fvrf_data.c b/utilities/fvrf_data.c
+index f76e8ec..192e5c3 100644
+--- a/utilities/fvrf_data.c
++++ b/utilities/fvrf_data.c
+@@ -436,26 +436,34 @@ void test_data(fitsfile *infits, 	/* input fits file   */
+             }
+ 
+             else if(dflag[i] == 0) { /* read String column */
+-	        if(fits_read_col(infits, TSTRING, icol, jl, 1, 
+-		    rlength, NULL, &cdata, &anynul, &status)) { 
+-                    sprintf(errtmp,"Row #%ld Col.#%d: ",jl,icol);
+-	            wrtferr(out,errtmp,&status,2);
+-                } 
+-                else {
+-                  j = 0;
+-                  while (cdata[j] != 0) {
+-
+-                    if ((cdata[j] > 126) || (cdata[j] < 32) ) {
+-                      sprintf(errmes, 
+-                      "String in row #%ld, and column #%d contains non-ASCII text.", jl,icol); 
+-                      wrterr(out,errmes,1);
+-                        strcpy(errmes,
+-            "             (This error is reported only once; other rows may have errors).");
+-                      print_fmt(out,errmes,13);
+-                      break;
+-                    }
+-                    j++;
+-                  }
++                if (length > maxmax)
++                {
++                   strcpy(errmes,"Cannot verify var-length string due to bad descriptor.");
++                   wrterr(out,errmes,1);
++                }
++                else
++                {
++	           if(fits_read_col(infits, TSTRING, icol, jl, 1, 
++		       rlength, NULL, &cdata, &anynul, &status)) { 
++                       sprintf(errtmp,"Row #%ld Col.#%d: ",jl,icol);
++	               wrtferr(out,errtmp,&status,2);
++                   } 
++                   else {
++                     j = 0;
++                     while (cdata[j] != 0) {
++
++                       if ((cdata[j] > 126) || (cdata[j] < 32) ) {
++                         sprintf(errmes, 
++                         "String in row #%ld, and column #%d contains non-ASCII text.", jl,icol); 
++                         wrterr(out,errmes,1);
++                           strcpy(errmes,
++               "             (This error is reported only once; other rows may have errors).");
++                         print_fmt(out,errmes,13);
++                         break;
++                       }
++                       j++;
++                     }
++                   }
+                 }
+             }
+             else if(dflag[i] == 3) { /* read Logical column */
