@@ -1,6 +1,6 @@
 Name:    kwin
 Version: 6.8.4
-Release: 2%{?dist}
+Release: 4%{?dist}
 Summary: KDE Window manager
 
 License: BSD-2-Clause AND BSD-3-Clause AND CC0-1.0 AND GPL-2.0-only AND GPL-2.0-or-later AND GPL-3.0-only AND GPL-3.0-or-later AND LGPL-2.0-only AND LGPL-2.0-or-later AND LGPL-2.1-only AND LGPL-2.1-or-later AND LGPL-3.0-only AND (GPL-2.0-only OR GPL-3.0-only) AND (LGPL-2.1-only OR LGPL-3.0-only) AND MIT
@@ -16,6 +16,9 @@ Source10: macros.kwin.in
 
 ## upstream patches
 
+# scene/surfaceitem_wayland: ignore screencast views for primary view selection
+# https://invent.kde.org/plasma/kwin/-/commit/610e4f3b0fa4c97838f28c981321e8ec2068aef2
+Patch0:   610e4f3b0fa4c97838f28c981321e8ec2068aef2.patch
 
 ## proposed patches
 Patch:          overrides.patch
@@ -180,6 +183,9 @@ Conflicts:      kde-workspace-libs%{?_isa} < 4.11.14-2
 # kwin uses wl_display_set_default_max_buffer_size from wayland 1.23.0
 # https://bugzilla.redhat.com/show_bug.cgi?id=2312499
 Requires:       libwayland-server%{?_isa} >= 1.23.0
+# Obsolete -x11 for Plasma 6.8
+Obsoletes:      %{name}-x11-libs < 6.7.90
+Conflicts:      %{name}-x11-libs < 6.7.90
 %description    libs
 %{summary}.
 
@@ -191,6 +197,9 @@ Requires:       kf6-kconfig-devel
 Requires:       kf6-kservice-devel
 Requires:       kf6-kwindowsystem-devel
 Conflicts:      kde-workspace-devel < 5.0.0-1
+# Obsolete -x11 for Plasma 6.8
+Obsoletes:      %{name}-x11-devel < 6.7.90
+Conflicts:      %{name}-x11-devel < 6.7.90
 %description    devel
 The %{name}-devel package contains libraries and header files for
 developing applications that use %{name}.
@@ -295,6 +304,12 @@ sed -i \
 
 
 %changelog
+* Wed Dec 23 2026 Neal Gompa <ngompa@fedoraproject.org> - 6.8.4-4
+- Add missing obsoletes and conflicts for -libs and -devel subpackages
+
+* Tue Dec 15 2026 Steve Cossette <farchord@gmail.com> - 6.8.4-3
+- Added upstream patch for kwin
+
 * Tue Dec 08 2026 Jan Grulich <jgrulich@redhat.com> - 6.8.4-2
 - Rebuild (qt6)
 

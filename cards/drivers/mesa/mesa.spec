@@ -79,7 +79,7 @@
 
 Name:           mesa
 Summary:        Mesa graphics libraries
-Version:        26.3.2
+Version:        26.3.3
 Release:        %autorelease
 License:        MIT AND BSD-3-Clause AND SGI-B-2.0
 URL:            https://mesa3d.org
@@ -119,10 +119,6 @@ Source15:       https://crates.io/api/v1/crates/rustc-hash/%{rustc_hash_ver}/dow
 %global venus_protocol_ver 1.1.3
 Source20:       https://gitlab.freedesktop.org/virgl/venus-protocol/-/archive/v%{venus_protocol_ver}/venus-protocol-v%{venus_protocol_ver}.tar.gz
 %endif
-
-# meson: check TLSDESC support with a shared library
-# https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/45593
-Patch0:         0001-meson-check-TLSDESC-support-with-a-shared-library.patch
 
 BuildRequires:  meson >= 1.5.0
 BuildRequires:  gcc

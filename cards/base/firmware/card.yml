@@ -39,6 +39,7 @@ specs:
     files:
       - .gitignore
       - linux-firmware.spec
+      - '[0-9]*.patch'
     packages:
       - amd-gpu-firmware
       - atheros-firmware

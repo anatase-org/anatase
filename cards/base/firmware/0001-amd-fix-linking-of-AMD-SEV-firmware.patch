@@ -1,0 +1,30 @@
+From fa4e92964104ab289a7af90bf4892b2cd6d708f6 Mon Sep 17 00:00:00 2001
+From: Peter Robinson <pbrobinson@gmail.com>
+Date: Fri, 25 Dec 2026 13:10:10 +0000
+Subject: [PATCH] amd: fix linking of AMD SEV firmware
+
+Fix the link of the AMD SEV firmware into the correct directory,
+all the ARM SEV firmware are in amd/ so this one shouldn't be linked
+to the root FW directory.
+
+Signed-off-by: Peter Robinson <pbrobinson@gmail.com>
+---
+ WHENCE | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/WHENCE b/WHENCE
+index faf10192..cac37a39 100644
+--- a/WHENCE
++++ b/WHENCE
+@@ -4311,7 +4311,7 @@ Version: 2025-2-20
+ File: amd/amd_sev_fam19h_modelaxh.sbin
+ Version: 2025-2-20
+ File: amd/amd_sev_fam1ah_model0xh.sbin
+-Link: amd_sev_fam1ah_model1xh.sbin -> amd/amd_sev_fam1ah_model0xh.sbin
++Link: amd/amd_sev_fam1ah_model1xh.sbin -> amd_sev_fam1ah_model0xh.sbin
+ Version: 2025-2-20
+ File: amd/README.md
+ 
+-- 
+2.56.1
+

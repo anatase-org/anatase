@@ -3,7 +3,7 @@ plasma-setup:
   patch-sha: b021fac5b1a67a2f44698d6e14e2cbf6aa33f8d5
 kwin:
   patch-sha: 0fc378024a1bc85c6105a347cba626e2e9051bb6
-  upstream-sha: 7947f18346a8276f7a10d5b701faa00fb26168ec
+  upstream-sha: da056fca8a6880db37a1f813de0dfe234d488d80
 plasma-mobile:
   patch-sha: 31aaf38d87cf34b01a59773b3a8fcb2da9a5efa0
   upstream-sha: c633cec9b8352f4227ff250376bae444889f886b
