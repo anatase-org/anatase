@@ -27,7 +27,7 @@ files:
   - files/hhd.conf
   - files/hhd-modprobe.conf
   - files/controllers.txt
-  - gamecontrollerdb.txt::https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/refs/heads/master/gamecontrollerdb.txt
+  - gamecontrollerdb.txt::https://raw.githubusercontent.com/mdqinc/SDL_GameControllerDB/ad9777100860e892d4970b7061e0efddd08f9f8a/gamecontrollerdb.txt
 
 specs:
   - spec: hhd-power-profiles/hhd-power-profiles.spec
