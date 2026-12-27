@@ -216,6 +216,9 @@ jobs:
           .github/discord-notify.sh \
             "$LUDOS_CHANNEL" "$VERSION" "$RELEASE_URL"
 
+      - name: Wait for cached channel tags to expire
+        run: sleep 60
+
   cleanup:
     name: Tree-shake published Flatpaks and images
     environment: prod
