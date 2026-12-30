@@ -253,7 +253,7 @@
 %endif
 
 Name:	chromium
-Version: 159.0.8154.107
+Version: 159.0.8154.112
 Release: 1%{?dist}
 Summary: A WebKit (Blink) powered web browser that Google doesn't want you to use
 Url: http://www.chromium.org/Home
@@ -1715,6 +1715,25 @@ fi
 %endif
 
 %changelog
+* Mon Dec 21 2026 Than Ngo <than@redhat.com> - 159.0.8154.112-1
+- Update 159.0.8154.112, fix 16 CVEs
+  * CVE-2026-155242: Use after free in FileAPI
+  * CVE-2026-155243: Use after free in XML
+  * CVE-2026-155244: Incorrect authorization in Downloads
+  * CVE-2026-155245: Use after free in Paint
+  * CVE-2026-155246: Missing authorization in WebUI
+  * CVE-2026-155247: Use after free in Prerender
+  * CVE-2026-155248: Use after free in FileSystem
+  * CVE-2026-155249: Buffer overflow in Media
+  * CVE-2026-155250: Improper state validation in Storage
+  * CVE-2026-155251: Concurrent execution using shared resource with improper synchronization in Interstitials
+  * CVE-2026-155252: Integer overflow in Scroll
+  * CVE-2026-155253 : Use after free in Browser
+  * CVE-2026-155254: Use after free in Layout
+  * CVE-2026-155255: Non-equivalent data transformation in TrustedWebActivities
+  * CVE-2026-155256: UI misrepresentation in Animation
+  * CVE-2026-155257: Incorrect authorization in Scroll
+
 * Wed Dec 16 2026 Than Ngo <than@redhat.com> - 159.0.8154.107-1
 - 159.0.8154.107, fix 236 CVEs
   * CVE-2026-153096: Type confusion in V8
